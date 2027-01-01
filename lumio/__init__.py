@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .api import ParseResult, convert, inspect, list_readers, parse
+from .api import BatchComparisonResult, ParseResult, compare, convert, inspect, list_readers, parse
 from .errors import (
     AnalysisNotApplicableError,
     DependencyMissingError,
@@ -19,6 +19,7 @@ from .version import __version__
 
 __all__ = [
     "AnalysisNotApplicableError",
+    "BatchComparisonResult",
     "DependencyMissingError",
     "InsufficientSignalError",
     "LumioError",
@@ -30,6 +31,7 @@ __all__ = [
     "UnitConversionError",
     "UnsupportedFormatError",
     "__version__",
+    "compare",
     "convert",
     "inspect",
     "list_readers",

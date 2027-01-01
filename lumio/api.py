@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import csv
+import io
+import json
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from .errors import UnsupportedFormatError
+from .errors import InsufficientSignalError, UnsupportedFormatError
 from .processing import (
     BaselineMethod,
+    NormalizeMethod,
     PeakModel,
     PipelineConfig,
     Polarization,
@@ -17,7 +21,15 @@ from .processing import (
     run_pipeline,
 )
 from .readers import ReaderInfo, ReadOptions, list_readers, read_spectrum, resolve_reader
-from .render import render_json, render_latex, render_markdown, render_svg, save_matplotlib_figure
+from .render import (
+    render_cie_diagram_svg,
+    render_json,
+    render_latex,
+    render_markdown,
+    render_overlay_svg,
+    render_svg,
+    save_matplotlib_figure,
+)
 from .schema import (
     BandgapMetrics,
     BeamImageData,
@@ -133,6 +145,9 @@ class ParseResult:
             show_peaks=show_peaks,
         )
 
+    def to_cie_svg(self, *, width: int = 420, height: int = 420, title: str | None = None) -> str:
+        return render_cie_diagram_svg(self._ir, width=width, height=height, title=title)
+
     def save_json(self, path: Path | str, *, include_arrays: bool = True) -> Path:
         out = Path(path)
         out.parent.mkdir(parents=True, exist_ok=True)
@@ -242,6 +257,7 @@ def parse(
     smooth_window: int = 11,
     smooth_polyorder: int = 3,
     smooth_sigma: float = 2.0,
+    normalize: NormalizeMethod = "none",
     find_peaks: bool = False,
     peak_model: PeakModel = "gaussian",
     peak_prominence: float | None = None,
@@ -279,6 +295,7 @@ def parse(
         smooth_window=smooth_window,
         smooth_polyorder=smooth_polyorder,
         smooth_sigma=smooth_sigma,
+        normalize=normalize,
         find_peaks=find_peaks,
         peak_model=peak_model,
         peak_prominence=peak_prominence,
@@ -303,6 +320,7 @@ def parse(
             config.target_y_unit is not None,
             config.baseline != "none",
             config.smooth != "none",
+            config.normalize != "none",
             config.find_peaks,
             config.colorimetry,
             config.bandgap is not None,
@@ -339,9 +357,213 @@ def convert(
     return result.save(output_path, output_format=output_format)
 
 
+class BatchComparisonResult:
+    """Multi-spectrum batch analysis & comparison result with summary table and overlay exports."""
+
+    def __init__(self, results: list[ParseResult]) -> None:
+        if not results:
+            raise InsufficientSignalError("BatchComparisonResult requires at least one spectrum.")
+        self._results = results
+
+    @property
+    def results(self) -> list[ParseResult]:
+        return list(self._results)
+
+    def rows(self) -> list[dict[str, Any]]:
+        """Build structured tabular comparison rows across all analyzed files."""
+        out: list[dict[str, Any]] = []
+        for res in self._results:
+            ir = res.ir
+            sig = ir.active_signal if ir.raw is not None else None
+            pk = max(ir.peaks, key=lambda p: p.height) if ir.peaks else None
+            c = ir.colorimetry
+            bg = ir.bandgap
+            tf = ir.thin_film
+            out.append(
+                {
+                    "file_name": ir.source.file_name,
+                    "reader": ir.source.reader,
+                    "points": sig.point_count if sig is not None else 0,
+                    "x_unit": sig.x_axis.unit if sig is not None else "px",
+                    "peak_count": len(ir.peaks),
+                    "primary_peak": round(pk.center, 3) if pk is not None else None,
+                    "primary_fwhm": round(pk.fwhm, 3)
+                    if pk is not None and pk.fwhm is not None
+                    else None,
+                    "cie_x": round(c.cie_x, 4) if c is not None else None,
+                    "cie_y": round(c.cie_y, 4) if c is not None else None,
+                    "cct_k": round(c.cct_k, 1) if c is not None and c.cct_k is not None else None,
+                    "cri_ra": round(c.cri_ra, 1)
+                    if c is not None and c.cri_ra is not None
+                    else None,
+                    "cri_r9": round(c.cri_r9, 1)
+                    if c is not None and c.cri_r9 is not None
+                    else None,
+                    "eg_ev": round(bg.eg_ev, 4) if bg is not None else None,
+                    "thickness_nm": round(tf.thickness_nm, 2) if tf is not None else None,
+                }
+            )
+        return out
+
+    def to_markdown(self) -> str:
+        """Render a multi-sample Markdown comparison table."""
+        rows = self.rows()
+        lines = [
+            "# Lumio Batch Comparison Report",
+            "",
+            "| File | Reader | Points | Primary Peak | FWHM | CIE (x, y) | CCT (K) | CRI Ra / R9 | Eg (eV) | Thickness (nm) |",
+            "| --- | --- | ---: | ---: | ---: | --- | ---: | --- | ---: | ---: |",
+        ]
+        for r in rows:
+            cie_str = f"({r['cie_x']:.4f}, {r['cie_y']:.4f})" if r["cie_x"] is not None else "—"
+            cri_str = (
+                f"{r['cri_ra']:.1f} / {r['cri_r9']:.1f}"
+                if r["cri_ra"] is not None and r["cri_r9"] is not None
+                else "—"
+            )
+            lines.append(
+                f"| `{r['file_name']}` | `{r['reader']}` | {r['points']} | "
+                f"{r['primary_peak'] if r['primary_peak'] is not None else '—'} | "
+                f"{r['primary_fwhm'] if r['primary_fwhm'] is not None else '—'} | "
+                f"{cie_str} | {r['cct_k'] if r['cct_k'] is not None else '—'} | "
+                f"{cri_str} | {r['eg_ev'] if r['eg_ev'] is not None else '—'} | "
+                f"{r['thickness_nm'] if r['thickness_nm'] is not None else '—'} |"
+            )
+        lines.append("")
+        return "\n".join(lines)
+
+    def to_latex(self) -> str:
+        """Render a publication-ready booktabs LaTeX comparison table."""
+        rows = self.rows()
+        lines = [
+            "% Generated by Lumio — requires \\usepackage{booktabs}",
+            r"\begin{table}[htbp]",
+            r"\centering",
+            r"\caption{Multi-sample optical measurement comparison.}",
+            r"\begin{tabular}{lrrrrrr}",
+            r"\toprule",
+            r"Sample & Peak & FWHM & CCT (K) & $R_a$ & $E_g$ (eV) & Thickness (nm) \\",
+            r"\midrule",
+        ]
+        for r in rows:
+            fname = str(r["file_name"]).replace("_", r"\_")
+            pk = f"{r['primary_peak']:.3f}" if r["primary_peak"] is not None else "--"
+            fw = f"{r['primary_fwhm']:.3f}" if r["primary_fwhm"] is not None else "--"
+            cct = f"{r['cct_k']:.1f}" if r["cct_k"] is not None else "--"
+            ra = f"{r['cri_ra']:.1f}" if r["cri_ra"] is not None else "--"
+            eg = f"{r['eg_ev']:.4f}" if r["eg_ev"] is not None else "--"
+            th = f"{r['thickness_nm']:.2f}" if r["thickness_nm"] is not None else "--"
+            lines.append(f"\\texttt{{{fname}}} & {pk} & {fw} & {cct} & {ra} & {eg} & {th} \\\\")
+        lines.extend([r"\bottomrule", r"\end{tabular}", r"\end{table}", ""])
+        return "\n".join(lines)
+
+    def to_csv(self) -> str:
+        """Render flat CSV comparison table across all samples."""
+        rows = self.rows()
+        buf = io.StringIO()
+        writer = csv.DictWriter(buf, fieldnames=list(rows[0].keys()))
+        writer.writeheader()
+        writer.writerows(rows)
+        return buf.getvalue()
+
+    def to_json(self, *, indent: int = 2) -> str:
+        """Serialize batch comparison summary rows and individual bounded summaries to JSON."""
+        payload = {
+            "count": len(self._results),
+            "comparison": self.rows(),
+            "items": [r.to_summary_dict() for r in self._results],
+        }
+        return json.dumps(payload, indent=indent, ensure_ascii=False)
+
+    def to_svg(
+        self, *, width: int = 920, height: int = 520, title: str = "Lumio Multi-Spectrum Comparison"
+    ) -> str:
+        """Render all 1D spectra overlaid in one publication-grade vector SVG."""
+        return render_overlay_svg(
+            [r.ir for r in self._results], width=width, height=height, title=title
+        )
+
+    def save(self, path: Path | str, *, output_format: str | None = None) -> Path:
+        """Save batch comparison report or overlay SVG inferring format from extension."""
+        out = Path(path)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        fmt = (output_format or out.suffix.lstrip(".")).strip().lower()
+        if fmt in ("md", "markdown"):
+            out.write_text(self.to_markdown(), encoding="utf-8")
+            return out
+        if fmt == "csv":
+            out.write_text(self.to_csv(), encoding="utf-8")
+            return out
+        if fmt in ("tex", "latex"):
+            out.write_text(self.to_latex(), encoding="utf-8")
+            return out
+        if fmt == "json":
+            out.write_text(self.to_json(), encoding="utf-8")
+            return out
+        if fmt == "svg":
+            out.write_text(self.to_svg(), encoding="utf-8")
+            return out
+        raise UnsupportedFormatError(
+            f"Unsupported batch comparison export format {fmt!r}.",
+            hint="Supported formats: md, csv, tex, json, svg.",
+        )
+
+
+def compare(
+    paths: Sequence[Path | str],
+    *,
+    reader: str | None = None,
+    x_unit: str | None = None,
+    y_unit: str | None = None,
+    excitation_wavelength_nm: float | None = None,
+    target_x_unit: str | None = None,
+    target_y_unit: str | None = None,
+    baseline: BaselineMethod = "none",
+    baseline_lam: float = 1e5,
+    smooth: SmoothMethod = "none",
+    smooth_window: int = 11,
+    normalize: NormalizeMethod = "none",
+    find_peaks: bool = False,
+    peak_model: PeakModel = "gaussian",
+    colorimetry: bool = False,
+    bandgap: TaucTransition | None = None,
+    thin_film_n: float | None = None,
+    thin_film_n_substrate: float = 1.52,
+) -> BatchComparisonResult:
+    """Analyze multiple spectroscopic files with a shared pipeline for side-by-side comparison."""
+    if not paths:
+        raise InsufficientSignalError("compare() requires at least one input file path.")
+    results = [
+        parse(
+            p,
+            reader=reader,
+            x_unit=x_unit,
+            y_unit=y_unit,
+            excitation_wavelength_nm=excitation_wavelength_nm,
+            target_x_unit=target_x_unit,
+            target_y_unit=target_y_unit,
+            baseline=baseline,
+            baseline_lam=baseline_lam,
+            smooth=smooth,
+            smooth_window=smooth_window,
+            normalize=normalize,
+            find_peaks=find_peaks,
+            peak_model=peak_model,
+            colorimetry=colorimetry,
+            bandgap=bandgap,
+            thin_film_n=thin_film_n,
+            thin_film_n_substrate=thin_film_n_substrate,
+        )
+        for p in paths
+    ]
+    return BatchComparisonResult(results)
+
+
 __all__ = [
+    "BatchComparisonResult",
     "ParseResult",
     "ReaderInfo",
+    "compare",
     "convert",
     "inspect",
     "list_readers",

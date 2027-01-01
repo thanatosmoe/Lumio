@@ -9,12 +9,13 @@ from typing import Annotated
 
 import typer
 
+from ..api import compare as api_compare
 from ..api import convert as api_convert
 from ..api import inspect as api_inspect
 from ..api import list_readers as api_list_readers
 from ..api import parse as api_parse
 from ..errors import DependencyMissingError, LumioError
-from ..processing import BaselineMethod, PeakModel, SmoothMethod, TaucTransition
+from ..processing import BaselineMethod, NormalizeMethod, PeakModel, SmoothMethod, TaucTransition
 from ..version import __version__
 
 app = typer.Typer(
@@ -202,6 +203,12 @@ def cmd_parse(
     smooth_window: Annotated[
         int, typer.Option("--smooth-window", help="Odd window length for Savitzky-Golay smoothing.")
     ] = 11,
+    normalize: Annotated[
+        NormalizeMethod,
+        typer.Option(
+            "--normalize", help="Intensity normalization: none, max, minmax, area, zscore."
+        ),
+    ] = "none",
     peaks: Annotated[
         bool, typer.Option("--peaks/--no-peaks", help="Detect and fit spectral peaks.")
     ] = False,
@@ -253,6 +260,7 @@ def cmd_parse(
             baseline_p=baseline_p,
             smooth=smooth,
             smooth_window=smooth_window,
+            normalize=normalize,
             find_peaks=peaks,
             peak_model=peak_model,
             colorimetry=cie,
@@ -337,6 +345,77 @@ def cmd_convert(
             y_unit=y_unit,
         )
         typer.echo(f"Converted {input_path.name} -> {written}")
+    except LumioError as exc:
+        _fail(exc)
+
+
+@app.command("compare")
+def cmd_compare(
+    files: Annotated[list[Path], typer.Argument(help="Two or more spectral files to compare.")],
+    output: Annotated[
+        Path | None,
+        typer.Option(
+            "--output",
+            "-o",
+            help="Output comparison table or overlay (.md, .csv, .tex, .json, .svg).",
+        ),
+    ] = None,
+    output_format: Annotated[
+        str | None,
+        typer.Option("--output-format", help="Explicit output format (md, csv, tex, json, svg)."),
+    ] = None,
+    target_x_unit: Annotated[
+        str | None, typer.Option("--target-x-unit", help="Common target X unit.")
+    ] = None,
+    baseline: Annotated[
+        BaselineMethod, typer.Option("--baseline", help="Baseline subtraction.")
+    ] = "none",
+    smooth: Annotated[SmoothMethod, typer.Option("--smooth", help="Smoothing filter.")] = "none",
+    normalize: Annotated[
+        NormalizeMethod, typer.Option("--normalize", help="Intensity normalization.")
+    ] = "none",
+    peaks: Annotated[bool, typer.Option("--peaks/--no-peaks", help="Detect & fit peaks.")] = False,
+    peak_model: Annotated[
+        PeakModel, typer.Option("--peak-model", help="Peak line-shape model.")
+    ] = "gaussian",
+    cie: Annotated[
+        bool, typer.Option("--cie/--no-cie", help="Compute CIE 1931 colorimetry & CRI.")
+    ] = False,
+    bandgap: Annotated[
+        TaucTransition | None, typer.Option("--bandgap", help="Estimate Tauc bandgap.")
+    ] = None,
+) -> None:
+    """Compare multiple spectra side-by-side and export summary tables or an overlay SVG."""
+    try:
+        batch = api_compare(
+            files,
+            target_x_unit=target_x_unit,
+            baseline=baseline,
+            smooth=smooth,
+            normalize=normalize,
+            find_peaks=peaks,
+            peak_model=peak_model,
+            colorimetry=cie,
+            bandgap=bandgap,
+        )
+        if output is not None:
+            written = batch.save(output, output_format=output_format)
+            typer.echo(f"Wrote {written}")
+            return
+        fmt = (output_format or "md").strip().lower()
+        if fmt in ("md", "markdown"):
+            sys.stdout.write(batch.to_markdown())
+        elif fmt == "csv":
+            sys.stdout.write(batch.to_csv())
+        elif fmt in ("tex", "latex"):
+            sys.stdout.write(batch.to_latex())
+        elif fmt == "json":
+            sys.stdout.write(batch.to_json() + "\n")
+        elif fmt == "svg":
+            sys.stdout.write(batch.to_svg())
+        else:
+            typer.echo(f"Error [unsupported_format]: Unsupported stdout format {fmt!r}.", err=True)
+            raise typer.Exit(code=1)
     except LumioError as exc:
         _fail(exc)
 

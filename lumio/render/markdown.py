@@ -94,6 +94,7 @@ def render_markdown(ir: OpticsIR) -> str:
                 f"| Peak Wavelength | {c.peak_wavelength_nm:.2f} nm |",
                 f"| Centroid Wavelength | {c.centroid_wavelength_nm:.2f} nm |",
                 f"| Dominant Wavelength | {f'{c.dominant_wavelength_nm:.2f} nm' if c.dominant_wavelength_nm is not None else 'N/A'} |",
+                f"| Color Rendering Index ($R_a$ / $R_9$) | {f'{c.cri_ra:.1f} / {c.cri_r9:.1f}' if c.cri_ra is not None and c.cri_r9 is not None else 'N/A'} |",
             ]
         )
 

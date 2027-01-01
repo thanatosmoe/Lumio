@@ -3,11 +3,63 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from html import escape
 from pathlib import Path
 
 from ..errors import DependencyMissingError
 from ..schema import OpticsIR
+
+# Okabe-Ito inspired colorblind-safe publication palette for multi-spectrum overlays
+_OVERLAY_PALETTE: tuple[str, ...] = (
+    "#1d4ed8",
+    "#dc2626",
+    "#059669",
+    "#d97706",
+    "#7c3aed",
+    "#0891b2",
+    "#db2777",
+    "#475569",
+)
+
+# CIE 1931 2-deg spectral locus horseshoe coordinates (wavelength_nm, x, y)
+_CIE_HORSESHOE_XY: tuple[tuple[int, float, float], ...] = (
+    (380, 0.1741, 0.0050),
+    (420, 0.1714, 0.0051),
+    (450, 0.1566, 0.0177),
+    (470, 0.1241, 0.0578),
+    (480, 0.0913, 0.1327),
+    (490, 0.0454, 0.2950),
+    (500, 0.0082, 0.5384),
+    (510, 0.0139, 0.7502),
+    (520, 0.0743, 0.8338),
+    (530, 0.1547, 0.8059),
+    (540, 0.2296, 0.7543),
+    (550, 0.3016, 0.6923),
+    (560, 0.3731, 0.6245),
+    (570, 0.4441, 0.5547),
+    (580, 0.5125, 0.4866),
+    (590, 0.5752, 0.4242),
+    (600, 0.6270, 0.3725),
+    (610, 0.6658, 0.3340),
+    (620, 0.6915, 0.3083),
+    (640, 0.7190, 0.2809),
+    (670, 0.7320, 0.2680),
+    (700, 0.7347, 0.2653),
+)
+
+# Planckian locus points (T_K, x, y)
+_PLANCKIAN_LOCUS_XY: tuple[tuple[int, float, float], ...] = (
+    (2000, 0.5267, 0.4133),
+    (2500, 0.4770, 0.4137),
+    (3000, 0.4369, 0.4041),
+    (4000, 0.3804, 0.3768),
+    (5000, 0.3451, 0.3516),
+    (6500, 0.3135, 0.3237),
+    (8000, 0.2952, 0.3048),
+    (12000, 0.2720, 0.2780),
+    (20000, 0.2565, 0.2591),
+)
 
 
 def _nice_ticks(vmin: float, vmax: float, count: int = 6) -> list[float]:
@@ -369,7 +421,8 @@ def render_svg(
     if ir.colorimetry is not None:
         c = ir.colorimetry
         cct = f" | CCT {c.cct_k:.0f} K" if c.cct_k is not None else ""
-        badge_lines.append(f"CIE ({c.cie_x:.4f}, {c.cie_y:.4f}){cct}")
+        cri = f" | Ra {c.cri_ra:.1f}" if c.cri_ra is not None else ""
+        badge_lines.append(f"CIE ({c.cie_x:.4f}, {c.cie_y:.4f}){cct}{cri}")
     if ir.bandgap is not None:
         bg = ir.bandgap
         badge_lines.append(f"Tauc Eg = {bg.eg_ev:.3f} eV (R²={bg.r_squared:.4f})")
@@ -385,6 +438,245 @@ def render_svg(
         )
         for i, line in enumerate(badge_lines):
             parts.append(f'<text class="badge" x="{bx}" y="{by + i * 18}">{escape(line)}</text>')
+
+    parts.append("</svg>")
+    return "\n".join(parts) + "\n"
+
+
+def render_cie_diagram_svg(
+    ir: OpticsIR,
+    *,
+    width: int = 420,
+    height: int = 420,
+    title: str | None = None,
+) -> str:
+    """Render a standalone CIE 1931 (x, y) chromaticity horseshoe diagram with Planckian locus."""
+    margin_l, margin_r, margin_t, margin_b = 54, 24, 42, 48
+    plot_w = max(width - margin_l - margin_r, 120)
+    plot_h = max(height - margin_t - margin_b, 120)
+    x_max_axis, y_max_axis = 0.8, 0.9
+
+    def mx(val: float) -> float:
+        return margin_l + (val / x_max_axis) * plot_w
+
+    def my(val: float) -> float:
+        return margin_t + plot_h - (val / y_max_axis) * plot_h
+
+    plot_title = title or f"CIE 1931 Chromaticity — {ir.source.file_name}"
+    locus_pts = " ".join(f"{mx(x):.2f},{my(y):.2f}" for _, x, y in _CIE_HORSESHOE_XY)
+    planck_pts = " ".join(f"{mx(x):.2f},{my(y):.2f}" for _, x, y in _PLANCKIAN_LOCUS_XY)
+
+    parts: list[str] = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
+        f'viewBox="0 0 {width} {height}" role="img" aria-label="{escape(plot_title)}">',
+        "<defs>",
+        '  <linearGradient id="cie-bg" x1="0" y1="1" x2="1" y2="0">',
+        '    <stop offset="0%" stop-color="#4f46e5" stop-opacity="0.22"/>',
+        '    <stop offset="45%" stop-color="#10b981" stop-opacity="0.22"/>',
+        '    <stop offset="100%" stop-color="#ef4444" stop-opacity="0.22"/>',
+        "  </linearGradient>",
+        "</defs>",
+        "<style>",
+        "  text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; fill: #1e293b; }",
+        "  .title { font-size: 13px; font-weight: 600; }",
+        "  .tick { font-size: 10px; fill: #64748b; }",
+        "  .wl { font-size: 9px; fill: #475569; }",
+        "  .grid { stroke: #e2e8f0; stroke-width: 1; }",
+        "</style>",
+        f'<rect width="{width}" height="{height}" fill="#ffffff"/>',
+        f'<text class="title" x="{margin_l}" y="26">{escape(plot_title)}</text>',
+    ]
+
+    for step in range(9):
+        xv = step * 0.1
+        px = mx(xv)
+        parts.append(
+            f'<line class="grid" x1="{px:.2f}" y1="{margin_t}" x2="{px:.2f}" y2="{margin_t + plot_h}"/>'
+        )
+        parts.append(
+            f'<text class="tick" x="{px:.2f}" y="{margin_t + plot_h + 15}" text-anchor="middle">{xv:.1f}</text>'
+        )
+    for step in range(10):
+        yv = step * 0.1
+        py = my(yv)
+        parts.append(
+            f'<line class="grid" x1="{margin_l}" y1="{py:.2f}" x2="{margin_l + plot_w}" y2="{py:.2f}"/>'
+        )
+        parts.append(
+            f'<text class="tick" x="{margin_l - 8}" y="{py + 3:.2f}" text-anchor="end">{yv:.1f}</text>'
+        )
+
+    # Horseshoe polygon & Planckian locus
+    parts.append(
+        f'<polygon points="{locus_pts}" fill="url(#cie-bg)" stroke="#334155" stroke-width="1.6" stroke-linejoin="round"/>'
+    )
+    parts.append(
+        f'<polyline fill="none" stroke="#64748b" stroke-width="1.3" stroke-dasharray="4,3" points="{planck_pts}"/>'
+    )
+
+    # Wavelength tick callouts on locus
+    for wl_nm, lx, ly in _CIE_HORSESHOE_XY:
+        if wl_nm in (450, 490, 520, 560, 600, 700):
+            dx = -12 if lx < 0.25 else 8
+            dy = -6 if ly > 0.5 else 10
+            parts.append(f'<circle cx="{mx(lx):.2f}" cy="{my(ly):.2f}" r="2" fill="#475569"/>')
+            parts.append(
+                f'<text class="wl" x="{mx(lx) + dx:.1f}" y="{my(ly) + dy:.1f}">{wl_nm}</text>'
+            )
+
+    # D65 white point reference
+    d65x, d65y = mx(0.3127), my(0.3290)
+    parts.append(
+        f'<line x1="{d65x - 5:.2f}" y1="{d65y:.2f}" x2="{d65x + 5:.2f}" y2="{d65y:.2f}" stroke="#0f172a" stroke-width="1"/>'
+    )
+    parts.append(
+        f'<line x1="{d65x:.2f}" y1="{d65y - 5:.2f}" x2="{d65x:.2f}" y2="{d65y + 5:.2f}" stroke="#0f172a" stroke-width="1"/>'
+    )
+
+    # Measured chromaticity point
+    if ir.colorimetry is not None:
+        c = ir.colorimetry
+        cx, cy = mx(c.cie_x), my(c.cie_y)
+        parts.append(
+            f'<circle cx="{cx:.2f}" cy="{cy:.2f}" r="5.5" fill="#dc2626" stroke="#ffffff" stroke-width="1.8"/>'
+        )
+        lbl = f"({c.cie_x:.4f}, {c.cie_y:.4f})"
+        if c.cct_k is not None:
+            lbl += f" · {c.cct_k:.0f} K"
+        parts.append(
+            f'<text class="wl" x="{min(cx + 9, width - 125):.1f}" y="{max(cy - 8, margin_t + 14):.1f}" '
+            f'font-weight="600" fill="#b91c1c">{escape(lbl)}</text>'
+        )
+
+    parts.append(
+        f'<rect x="{margin_l}" y="{margin_t}" width="{plot_w}" height="{plot_h}" fill="none" stroke="#334155" stroke-width="1.2"/>'
+    )
+    parts.append(
+        f'<text class="tick" x="{margin_l + plot_w / 2:.1f}" y="{height - 10}" text-anchor="middle">CIE x</text>'
+    )
+    parts.append(
+        f'<text class="tick" transform="translate(16, {margin_t + plot_h / 2:.1f}) rotate(-90)" text-anchor="middle">CIE y</text>'
+    )
+    parts.append("</svg>")
+    return "\n".join(parts) + "\n"
+
+
+def render_overlay_svg(
+    irs: Sequence[OpticsIR],
+    *,
+    width: int = 920,
+    height: int = 520,
+    title: str = "Lumio Multi-Spectrum Comparison",
+) -> str:
+    """Render multiple 1D ``OpticsIR`` spectra overlaid in one publication-grade vector SVG."""
+    valid_irs = [ir for ir in irs if ir.modality != "beam_image_2d" and ir.raw is not None]
+    if not valid_irs:
+        raise ValueError("render_overlay_svg requires at least one 1D spectral OpticsIR.")
+
+    margin_l, margin_r, margin_t, margin_b = 84, 34, 54, 66
+    plot_w = max(width - margin_l - margin_r, 120)
+    plot_h = max(height - margin_t - margin_b, 120)
+
+    all_x = [v for ir in valid_irs for v in ir.active_signal.x]
+    all_y = [v for ir in valid_irs for v in ir.active_signal.y]
+    x_min, x_max = min(all_x), max(all_x)
+    y_min, y_max = min(all_y), max(all_y)
+    if x_max <= x_min:
+        x_min, x_max = x_min - 1.0, x_max + 1.0
+    y_pad = 0.08 * (y_max - y_min) if y_max > y_min else 1.0
+    y_lo, y_hi = y_min - 0.04 * (y_max - y_min), y_max + y_pad
+    if y_hi <= y_lo:
+        y_lo, y_hi = y_min - 1.0, y_max + 1.0
+
+    def map_x(val: float) -> float:
+        return margin_l + (val - x_min) / (x_max - x_min) * plot_w
+
+    def map_y(val: float) -> float:
+        return margin_t + plot_h - (val - y_lo) / (y_hi - y_lo) * plot_h
+
+    x_ticks = _nice_ticks(x_min, x_max, count=7)
+    y_ticks = _nice_ticks(y_lo, y_hi, count=6)
+    first_sig = valid_irs[0].active_signal
+
+    parts: list[str] = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
+        f'viewBox="0 0 {width} {height}" role="img" aria-label="{escape(title)}">',
+        "<defs>",
+        f'  <clipPath id="overlay-area"><rect x="{margin_l}" y="{margin_t}" '
+        f'width="{plot_w}" height="{plot_h}"/></clipPath>',
+        "</defs>",
+        "<style>",
+        "  text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; fill: #1e293b; }",
+        "  .title { font-size: 16px; font-weight: 600; }",
+        "  .axis-label { font-size: 13px; font-weight: 500; fill: #334155; }",
+        "  .tick { font-size: 11px; fill: #475569; }",
+        "  .grid { stroke: #e2e8f0; stroke-width: 1; }",
+        "  .frame { stroke: #334155; stroke-width: 1.25; fill: none; }",
+        "  .legend { font-size: 11px; fill: #334155; }",
+        "</style>",
+        f'<rect width="{width}" height="{height}" fill="#ffffff"/>',
+        f'<text class="title" x="{margin_l}" y="30">{escape(title)}</text>',
+    ]
+
+    for xt in x_ticks:
+        px = map_x(xt)
+        parts.append(
+            f'<line class="grid" x1="{px:.2f}" y1="{margin_t}" x2="{px:.2f}" y2="{margin_t + plot_h}"/>'
+        )
+        parts.append(
+            f'<text class="tick" x="{px:.2f}" y="{margin_t + plot_h + 20}" text-anchor="middle">{escape(_fmt_tick(xt))}</text>'
+        )
+    for yt in y_ticks:
+        py = map_y(yt)
+        parts.append(
+            f'<line class="grid" x1="{margin_l}" y1="{py:.2f}" x2="{margin_l + plot_w}" y2="{py:.2f}"/>'
+        )
+        parts.append(
+            f'<text class="tick" x="{margin_l - 9}" y="{py + 4:.2f}" text-anchor="end">{escape(_fmt_tick(yt))}</text>'
+        )
+
+    parts.append('<g clip-path="url(#overlay-area)">')
+    for idx, ir in enumerate(valid_irs):
+        sig = ir.active_signal
+        color = _OVERLAY_PALETTE[idx % len(_OVERLAY_PALETTE)]
+        idxs = _downsample_indices(len(sig.x))
+        pts = " ".join(f"{map_x(sig.x[i]):.2f},{map_y(sig.y[i]):.2f}" for i in idxs)
+        parts.append(
+            f'  <polyline fill="none" stroke="{color}" stroke-width="1.8" points="{pts}"/>'
+        )
+    parts.append("</g>")
+
+    parts.append(
+        f'<rect class="frame" x="{margin_l}" y="{margin_t}" width="{plot_w}" height="{plot_h}"/>'
+    )
+    parts.append(
+        f'<text class="axis-label" x="{margin_l + plot_w / 2:.2f}" y="{height - 16}" '
+        f'text-anchor="middle">{escape(first_sig.x_axis.label)} ({escape(first_sig.x_axis.unit)})</text>'
+    )
+    parts.append(
+        f'<text class="axis-label" transform="translate(22, {margin_t + plot_h / 2:.2f}) rotate(-90)" '
+        f'text-anchor="middle">{escape(first_sig.y_axis.label)} ({escape(first_sig.y_axis.unit)})</text>'
+    )
+
+    # Legend box
+    max_lbl = max(len(ir.source.file_name) for ir in valid_irs)
+    box_w = min(260.0, max(130.0, max_lbl * 6.8 + 42.0))
+    lx = margin_l + plot_w - box_w - 8.0
+    ly = margin_t + 16.0
+    box_h = 18 * len(valid_irs) + 10
+    parts.append(
+        f'<rect x="{lx - 8:.1f}" y="{ly - 12:.1f}" width="{box_w:.1f}" height="{box_h}" rx="4" '
+        f'fill="#ffffff" fill-opacity="0.92" stroke="#cbd5e1" stroke-width="1"/>'
+    )
+    for idx, ir in enumerate(valid_irs):
+        color = _OVERLAY_PALETTE[idx % len(_OVERLAY_PALETTE)]
+        row_y = ly + idx * 18
+        parts.append(
+            f'<line x1="{lx:.1f}" y1="{row_y}" x2="{lx + 20:.1f}" y2="{row_y}" stroke="{color}" stroke-width="2.2"/>'
+        )
+        parts.append(
+            f'<text class="legend" x="{lx + 26:.1f}" y="{row_y + 4}">{escape(ir.source.file_name)}</text>'
+        )
 
     parts.append("</svg>")
     return "\n".join(parts) + "\n"
@@ -436,6 +728,8 @@ def save_matplotlib_figure(ir: OpticsIR, output_path: Path | str, *, dpi: int = 
 
 
 __all__ = [
+    "render_cie_diagram_svg",
+    "render_overlay_svg",
     "render_svg",
     "save_matplotlib_figure",
 ]

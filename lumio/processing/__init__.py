@@ -12,6 +12,7 @@ from .baseline import (
 )
 from .beam import fit_beam_gaussian_2d
 from .colorimetry import compute_colorimetry
+from .normalize import NormalizeMethod, apply_normalize
 from .peaks import PeakModel, detect_and_fit_peaks
 from .pipeline import BaselineMethod, PipelineConfig, SmoothMethod, run_pipeline
 from .semiconductor import TaucTransition, compute_tauc_bandgap
@@ -37,6 +38,7 @@ __all__ = [
     "PLANCK_H_J_S",
     "SPEED_OF_LIGHT_M_S",
     "BaselineMethod",
+    "NormalizeMethod",
     "PeakModel",
     "PipelineConfig",
     "Polarization",
@@ -45,6 +47,7 @@ __all__ = [
     "apply_baseline_airpls",
     "apply_baseline_als",
     "apply_baseline_polynomial",
+    "apply_normalize",
     "apply_smooth_gaussian",
     "apply_smooth_savgol",
     "compute_airpls_baseline",

@@ -10,6 +10,7 @@ from ..schema import OpticsIR
 from .baseline import apply_baseline_airpls, apply_baseline_als, apply_baseline_polynomial
 from .beam import fit_beam_gaussian_2d
 from .colorimetry import compute_colorimetry
+from .normalize import NormalizeMethod, apply_normalize
 from .peaks import PeakModel, detect_and_fit_peaks
 from .semiconductor import TaucTransition, compute_tauc_bandgap
 from .smooth import apply_smooth_gaussian, apply_smooth_savgol
@@ -37,6 +38,8 @@ class PipelineConfig(BaseModel):
     smooth_window: int = Field(default=11, ge=3)
     smooth_polyorder: int = Field(default=3, ge=0)
     smooth_sigma: float = Field(default=2.0, gt=0.0)
+
+    normalize: NormalizeMethod = "none"
 
     find_peaks: bool = False
     peak_model: PeakModel = "gaussian"
@@ -89,6 +92,9 @@ def run_pipeline(ir: OpticsIR, config: PipelineConfig) -> OpticsIR:
         )
     elif config.smooth == "gaussian":
         current = apply_smooth_gaussian(current, sigma=config.smooth_sigma)
+
+    if config.normalize != "none":
+        current = apply_normalize(current, method=config.normalize)
 
     if config.find_peaks:
         current = detect_and_fit_peaks(

@@ -25,6 +25,23 @@ from .base import (
 _LDR_RE = re.compile(r"^##([^=]+)=(.*)$")
 _NUM_TOKEN_RE = re.compile(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?")
 
+# JCAMP-DX ASDF character tables (McDonald & Wilks 1988)
+_SQZ_DIGITS: dict[str, tuple[int, str]] = {
+    "@": (1, "0"),
+    **{chr(ord("A") + i): (1, str(i + 1)) for i in range(9)},
+    **{chr(ord("a") + i): (-1, str(i + 1)) for i in range(9)},
+}
+_DIF_DIGITS: dict[str, tuple[int, str]] = {
+    "%": (1, "0"),
+    **{chr(ord("J") + i): (1, str(i + 1)) for i in range(9)},
+    **{chr(ord("j") + i): (-1, str(i + 1)) for i in range(9)},
+}
+_DUP_DIGITS: dict[str, int] = {
+    **{chr(ord("S") + i): i + 1 for i in range(8)},
+    "s": 9,
+}
+_ASDF_TOKEN_RE = re.compile(r"([@A-Ia-i%J-Rj-rS-Zs+-]|\d+(?:\.\d*)?|\.\d+)")
+
 
 class JcampReader:
     """Reader for standard ASCII JCAMP-DX spectroscopic files (XYDATA and XYPOINTS)."""
@@ -208,24 +225,31 @@ class JcampReader:
         deltax: float | None,
         npoints: int | None,
     ) -> tuple[list[float], list[float]]:
-        rows: list[tuple[float, list[float]]] = []
+        rows: list[tuple[float, list[float], bool]] = []
         total_y = 0
 
         for idx, line in enumerate(data_lines, start=1):
-            # Reject unsupported compressed ASDF squeeze/dif letters cleanly instead of silently misparsing
-            if re.search(r"[A-DF-Za-df-z@%]", line):
-                raise MalformedFileError(
-                    f"Unsupported JCAMP-DX compressed ASDF encoding on data row #{idx}.",
-                    hint="Export the JCAMP-DX file using uncompressed AFFN/PAC ASCII format.",
-                )
-            nums = [float(tok) for tok in _NUM_TOKEN_RE.findall(line)]
-            if len(nums) < 2:
-                raise MalformedFileError(
-                    f"Malformed JCAMP-DX XYDATA row #{idx}: expected X followed by >=1 Y value.",
-                )
-            x0 = nums[0] * xfactor
-            ys = [v * yfactor for v in nums[1:]]
-            rows.append((x0, ys))
+            has_asdf = bool(re.search(r"[@%A-DF-Za-df-z]", line))
+            if has_asdf:
+                x0_raw, ys_raw, used_dif = self._decode_asdf_line(line, idx)
+                x0 = x0_raw * xfactor
+                ys = [v * yfactor for v in ys_raw]
+            else:
+                nums = [float(tok) for tok in _NUM_TOKEN_RE.findall(line)]
+                if len(nums) < 2:
+                    raise MalformedFileError(
+                        f"Malformed JCAMP-DX XYDATA row #{idx}: expected X followed by >=1 Y value.",
+                    )
+                x0 = nums[0] * xfactor
+                ys = [v * yfactor for v in nums[1:]]
+                used_dif = False
+
+            # In DIFDUP encoding, the first Y of subsequent lines is a checkpoint repeating
+            # the previous line's final Y value; drop the duplicate checkpoint cleanly.
+            if used_dif and rows and rows[-1][2] and len(ys) > 1:
+                ys = ys[1:]
+
+            rows.append((x0, ys, used_dif))
             total_y += len(ys)
 
         step = deltax
@@ -241,15 +265,105 @@ class JcampReader:
 
         x_vals: list[float] = []
         y_vals: list[float] = []
-        for x0, ys in rows:
+        point_idx = 0
+        use_global_grid = any(r[2] for r in rows) and firstx is not None
+        for x0, ys, _used_dif in rows:
             for j, yv in enumerate(ys):
-                xv = x0 + j * step
+                xv = (
+                    (firstx + point_idx * step)
+                    if use_global_grid and firstx is not None
+                    else (x0 + j * step)
+                )
                 if not (math.isfinite(xv) and math.isfinite(yv)):
                     raise MalformedFileError("Non-finite numeric value in JCAMP-DX XYDATA.")
                 x_vals.append(xv)
                 y_vals.append(yv)
+                point_idx += 1
 
         return x_vals, y_vals
+
+    @staticmethod
+    def _decode_asdf_line(line: str, row_num: int) -> tuple[float, list[float], bool]:
+        """Decode one JCAMP-DX ASDF (AFFN / PAC / SQZ / DIF / DUP) XYDATA line."""
+        # Extract leading X value (plain number before any ASDF code or whitespace)
+        m_x = _NUM_TOKEN_RE.match(line.lstrip())
+        if not m_x:
+            raise MalformedFileError(f"Malformed JCAMP-DX ASDF row #{row_num}: missing leading X.")
+        x0 = float(m_x.group(0))
+        rest = line.lstrip()[m_x.end() :].strip()
+        if not rest:
+            raise MalformedFileError(f"Malformed JCAMP-DX ASDF row #{row_num}: missing Y values.")
+
+        ys: list[float] = []
+        last_diff: float | None = None
+        used_dif = False
+        i = 0
+        n = len(rest)
+
+        while i < n:
+            ch = rest[i]
+            if ch.isspace() or ch in (",", ";"):
+                i += 1
+                continue
+
+            if ch in _DUP_DIGITS:
+                count_str = str(_DUP_DIGITS[ch])
+                i += 1
+                while i < n and rest[i].isdigit():
+                    count_str += rest[i]
+                    i += 1
+                dup_count = int(count_str)
+                if dup_count < 1 or not ys:
+                    raise MalformedFileError(f"Invalid DUP count on JCAMP-DX row #{row_num}.")
+                for _ in range(dup_count - 1):
+                    if last_diff is not None:
+                        ys.append(ys[-1] + last_diff)
+                    else:
+                        ys.append(ys[-1])
+                continue
+
+            if ch in _SQZ_DIGITS:
+                sign, lead = _SQZ_DIGITS[ch]
+                i += 1
+                num_str = lead
+                while i < n and (rest[i].isdigit() or rest[i] == "."):
+                    num_str += rest[i]
+                    i += 1
+                ys.append(sign * float(num_str))
+                last_diff = None
+                continue
+
+            if ch in _DIF_DIGITS:
+                if not ys:
+                    raise MalformedFileError(
+                        f"DIF token without preceding Y on JCAMP-DX row #{row_num}."
+                    )
+                sign, lead = _DIF_DIGITS[ch]
+                i += 1
+                num_str = lead
+                while i < n and (rest[i].isdigit() or rest[i] == "."):
+                    num_str += rest[i]
+                    i += 1
+                diff_val = sign * float(num_str)
+                ys.append(ys[-1] + diff_val)
+                last_diff = diff_val
+                used_dif = True
+                continue
+
+            m_num = _NUM_TOKEN_RE.match(rest, i)
+            if m_num:
+                ys.append(float(m_num.group(0)))
+                last_diff = None
+                i = m_num.end()
+                continue
+
+            raise MalformedFileError(
+                f"Unrecognized character {ch!r} in JCAMP-DX ASDF row #{row_num}."
+            )
+
+        if not ys:
+            raise MalformedFileError(f"JCAMP-DX ASDF row #{row_num} produced zero Y values.")
+        return x0, ys, used_dif
 
     def _parse_xypoints(
         self,

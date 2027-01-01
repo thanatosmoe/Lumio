@@ -66,6 +66,14 @@ class ColorimetryMetrics(BaseModel):
         gt=0.0,
         description="Dominant wavelength referenced to CIE illuminant E/D65 in nanometers.",
     )
+    cri_ra: float | None = Field(
+        default=None,
+        description="CIE 13.3-1995 General Color Rendering Index (Ra, average of R1-R8).",
+    )
+    cri_r9: float | None = Field(
+        default=None,
+        description="CIE 13.3-1995 Special Color Rendering Index for saturated red (R9 / TCS09).",
+    )
 
 
 class BandgapMetrics(BaseModel):

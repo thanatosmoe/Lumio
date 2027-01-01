@@ -99,7 +99,14 @@ class OceanOpticsReader:
         warnings: list[DiagnosticWarning] = []
 
         for idx, line in enumerate(data_lines, start=1):
-            parts = re.split(r"[\t,; ]+", line.strip())
+            stripped_row = line.strip()
+            # Support European decimal commas when rows are tab- or semicolon-delimited
+            if "\t" in stripped_row:
+                parts = [p.strip().replace(",", ".") for p in stripped_row.split("\t") if p.strip()]
+            elif ";" in stripped_row:
+                parts = [p.strip().replace(",", ".") for p in stripped_row.split(";") if p.strip()]
+            else:
+                parts = re.split(r"[, ]+", stripped_row)
             if len(parts) < 2:
                 raise MalformedFileError(
                     f"Malformed Ocean Optics spectral row #{idx}: expected at least 2 numeric columns.",

@@ -9,7 +9,7 @@
 <p>
   <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.11+"></a>
   <a href="#开源协议"><img src="https://img.shields.io/badge/license-Apache--2.0-22c55e?style=flat-square" alt="License Apache-2.0"></a>
-  <a href="#路线图"><img src="https://img.shields.io/badge/version-v0.3.0-2563eb?style=flat-square" alt="Version v0.3.0"></a>
+  <a href="#路线图"><img src="https://img.shields.io/badge/version-v0.4.0-2563eb?style=flat-square" alt="Version v0.4.0"></a>
   <a href="https://docs.astral.sh/ruff/"><img src="https://img.shields.io/badge/code%20style-ruff-d7ff64?style=flat-square&logo=ruff&logoColor=black" alt="Code style: Ruff"></a>
   <a href="#为什么选择-lumio"><img src="https://img.shields.io/badge/privacy-local--first%20%7C%20zero%20telemetry-0f172a?style=flat-square" alt="Local-First"></a>
 </p>
@@ -35,10 +35,19 @@
 **Lumio** 将分散的实验室与产线光电/光谱原始文件（UV-Vis-NIR、PL/LED 发射光谱、Raman、FTIR、薄膜透射/反射光谱）统一解析为严格类型化、全程可溯源、面向 AI Agent 的中间表示（**`OpticsIR` v1.0**），随后执行可审计的确定性物理分析管线，一键导出 Markdown 实验报告、论文级 LaTeX `booktabs` 表格、纯矢量 SVG 图表以及有界 JSON 摘要。
 
 <p align="center">
-  <img src="docs/assets/led_demo.svg" alt="Lumio 对白光 LED 光谱执行 ALS 基线扣除、高斯双峰拟合与 CIE 1931 色度/色温分析后直接生成的纯矢量 SVG 图" width="840">
+  <img src="docs/assets/webui_demo.png" alt="Lumio v0.4 离线本地 WebUI 实机截图，展示交互式 LED 光谱图、高斯寻峰、CIE 1931 色度马蹄图与 CRI Ra/R9 卡片" width="880">
   <br>
-  <sub>由 <code>lumio parse samples/led_ocean.txt --baseline als --peaks --cie -o docs/assets/led_demo.svg</code> 直接生成，无需安装 <code>matplotlib</code>。</sub>
+  <sub><strong>Lumio 离线本地 WebUI</strong>（<code>lumio webui</code>）—— 支持单文件/多文件叠加对比、CIE 1931 色度马蹄图、显色指数 CRI Ra/R9 与一键多格式导出。</sub>
 </p>
+
+<details>
+<summary><strong>纯矢量 SVG 命令行直出示例（无需安装 <code>matplotlib</code>）</strong></summary>
+<p align="center">
+  <img src="docs/assets/led_demo.svg" alt="Lumio 对白光 LED 光谱执行 ALS 基线扣除、高斯双峰拟合与 CIE 1931 色度/色温分析后直接生成的纯矢量 SVG 图" width="820">
+  <br>
+  <sub>由 <code>lumio parse samples/led_ocean.txt --baseline als --peaks --cie -o docs/assets/led_demo.svg</code> 直接生成。</sub>
+</p>
+</details>
 
 ---
 
@@ -63,9 +72,9 @@ Lumio 坚持四项不可妥协的工程边界：
 | :--- | :--- | :--- | :---: | :---: |
 | `renishaw_wdf` | Renishaw WiRE 二进制 WDF | `.wdf` | 85 | ✅ v0.3 |
 | `thermo_spa` | Thermo Fisher OMNIC 二进制 SPA | `.spa` | 85 | ✅ v0.3 |
-| `spc` | Galactic / Thermo / Grams 二进制 SPC（`0x4B`） | `.spc` | 80 | ✅ v0.1 |
-| `jcamp` | JCAMP-DX ASCII 标准（`XYDATA` / `XYPOINTS`） | `.dx`, `.jdx`, `.jcamp` | 70 | ✅ v0.1 |
-| `ocean_optics` | Ocean Insight / OceanView / SpectraSuite | `.txt`, `.sco`, `.scope` | 60 | ✅ v0.1 |
+| `spc` | Galactic / Thermo / Grams 二进制 SPC（`0x4B` 与旧版 `0x4D`） | `.spc` | 80 | ✅ v0.4 |
+| `jcamp` | JCAMP-DX ASCII 与 ASDF 压缩编码（`AFFN` / `SQZ` / `DIF` / `DUP`） | `.dx`, `.jdx`, `.jcamp` | 70 | ✅ v0.4 |
+| `ocean_optics` | Ocean Insight / OceanView / SpectraSuite（兼容欧洲逗号小数） | `.txt`, `.sco`, `.scope` | 60 | ✅ v0.4 |
 | `beam_image` | 2D 激光光斑图像 | `.png`, `.tiff`, `.tif`, `.bmp` | 55 | ✅ v0.2 |
 | `delimited` | Thorlabs / Avantes / 通用 CSV、TSV 与文本回退 | `.csv`, `.tsv`, `.txt`, `.dat`, `.asc` | 10 | ✅ v0.1 |
 
@@ -73,17 +82,17 @@ Lumio 坚持四项不可妥协的工程边界：
 
 ### 确定性物理处理与渲染能力
 
-| 模块 | 已实现能力（v0.3） | 精度与工程保障 |
+| 模块 | 已实现能力（v0.4） | 精度与工程保障 |
 | :--- | :--- | :--- |
 | **物理单位换算** | `nm` ↔ `um` ↔ `cm-1` ↔ `eV` ↔ `THz`（拉曼位移需显式 `--excitation-nm`）；`%T` ↔ `T` ↔ `Abs`、`%R` ↔ `R` | CODATA 2018/2022 精确常数（$hc/e = 1239.841984332\,\text{eV}\cdot\text{nm}$）；换算后自动单调排序并同步对齐 Y 轴与基线 |
-| **基线扣除** | ALS（Eilers & Boelens）、AirPLS、非破坏式加权迭代多项式 | 稀疏 $O(N)$ 带状求解器（`scipy.sparse.linalg.spsolve`）；合成基线 RMSE 恢复率 $> 95\%$ |
+| **基线与归一化** | ALS（Eilers & Boelens）、AirPLS、非破坏式加权迭代多项式；`max` / `minmax` / `area` / `zscore` 归一化 | 稀疏 $O(N)$ 带状求解器（`scipy.sparse.linalg.spsolve`）；合成基线 RMSE 恢复率 $> 95\%$ |
 | **平滑滤波** | Savitzky-Golay、1D 高斯卷积平滑 | 样本数与窗口合法性前置校验，异常抛出 `InsufficientSignalError` |
 | **寻峰与线型拟合** | 自动寻峰 + 高斯 / 洛伦兹 / Voigt 非线性最小二乘拟合 | 峰谷局部窗口隔离防串扰；不收敛时保守降级为 `model="none"` 并记录告警 |
-| **色度学（CIE）** | CIE 1931 2° $(x, y)$、CIE 1976 $(u', v')$、普朗克轨迹精确 CCT 与 $\Delta uv$、峰值/质心/主波长 | 通过 CIE D65 标准光源精度门控（$x = 0.3127 \pm 0.001$，$y = 0.3290 \pm 0.001$，$\text{CCT} = 6504 \pm 30\,\text{K}$） |
+| **色度学与 CRI** | CIE 1931 2° $(x, y)$、CIE 1976 $(u', v')$、普朗克 CCT & $\Delta uv$、CIE 13.3 **显色指数（$R_a$、$R_9$）**、峰值/质心/主波长 | 通过 CIE D65（$x = 0.3127$，$y = 0.3290$，$\text{CCT} = 6504\,\text{K}$，$R_a = 100.0$，$R_9 = 100.0$）与 3000 K 黑体精度验证 |
 | **半导体带隙** | Tauc 曲线光学带隙 $E_g$（`direct_allowed`、`indirect_allowed`） | 自动定位吸收边线性区并输出 $E_g$、拟合能区与 $R^2$ |
 | **2D 激光光斑** | 二维旋转椭圆高斯拟合（$1/e^2$ 直径、FWHM、椭圆度、主轴角） | 合成旋转高斯光斑直径误差 $< 1\%$；支持 `--pixel-size-um` 微米标定 |
 | **薄膜传输矩阵（TMM）** | 精确 $2\times 2$ 菲涅耳传输矩阵（s/p/非偏振、斜入射）+ 膜厚拟合 | 通过裸衬底菲涅耳极限、无损耗 $R+T=1$、四分之一波减反零点与 $<1\%$ 膜厚反演验证 |
-| **多格式渲染** | 完整 / 有界 AI 摘要 JSON、Markdown 实验报告、LaTeX `booktabs` 论文表格、纯矢量 SVG（含 2D 热图） | 纯标准库生成合法 XML SVG，零外部绘图依赖 |
+| **批量对比与渲染** | 多谱线 `compare()` 叠加与汇总表；完整/有界 JSON、Markdown、LaTeX `booktabs`、纯矢量 SVG（1D、2D 热图、CIE 马蹄图） | 纯标准库生成合法 XML SVG，零外部绘图依赖 |
 
 ---
 
@@ -137,6 +146,9 @@ lumio parse samples/uvvis_bandgap.csv --bandgap direct_allowed -o bandgap.tex
 # 输出面向 AI Agent 的精简 JSON 摘要（省略原始浮点数组）
 lumio parse samples/led_ocean.txt --baseline als --peaks --cie --summary-only --output-format json
 
+# 多谱线批量对比与叠加绘图（支持导出 .svg / .md / .csv / .tex）
+lumio compare sample_a.txt sample_b.txt --normalize max --peaks --cie -o overlay.svg
+
 # 精确 CODATA 物理单位与格式转换（.spc -> eV 横轴 .csv）
 lumio convert samples/ftir_sample.spc -o ftir_ev.csv --x-unit eV
 
@@ -146,6 +158,22 @@ lumio webui --host 127.0.0.1 --port 7860
 # 启动面向 AI Agent 的 stdio MCP 服务（需安装 lumio[mcp]）
 lumio mcp
 ```
+
+<details>
+<summary><strong>MCP 客户端一键接入配置（Claude Desktop / Cursor / Antigravity）</strong></summary>
+
+```json
+{
+  "mcpServers": {
+    "lumio": {
+      "command": "uv",
+      "args": ["run", "--directory", "/path/to/Lumio", "lumio", "mcp"]
+    }
+  }
+}
+```
+
+</details>
 
 <details>
 <summary><strong>示例输出：有界 <code>OpticsIR</code> JSON 摘要（<code>--summary-only</code>）</strong></summary>
@@ -242,6 +270,7 @@ flowchart LR
 - [x] **v0.1 — 核心 MVP**：`OpticsIR` v1.0、`ocean_optics` / `jcamp` / `spc` / `delimited` 解析器、CODATA 单位换算、ALS / AirPLS / 多项式基线、Savitzky-Golay / 高斯平滑、高斯 / 洛伦兹 / Voigt 谱峰拟合、CIE 1931 + 普朗克 CCT、Tauc 带隙、JSON / Markdown / LaTeX / 纯 SVG 渲染、Python SDK 与 Typer CLI。
 - [x] **v0.2 — 交互界面与 2D 光斑**：离线本地 WebUI（`lumio webui`）交互看图与一键导出；2D 激光光斑读取（`.png`/`.tiff`）与二维高斯 $1/e^2$ 光斑宽度及椭圆度拟合。
 - [x] **v0.3 — Agent 与生态扩展**：面向 AI Agent 的 stdio MCP 服务（`lumio mcp`）；Renishaw `.wdf` 与 Thermo `.spa` 解析器；薄膜传输矩阵（TMM）求解与膜厚拟合。
+- [x] **v0.4 — 批量对比、CRI 显色指数与实测兼容加固**：多谱线 `compare()` 同图叠加与汇总表、CIE 13.3 显色指数（$R_a$ / $R_9$）、CIE 1931 马蹄图 SVG、强度归一化、JCAMP-DX ASDF 压缩 / 旧版 `0x4D` SPC / 欧洲逗号 Ocean Optics 兼容、以及全参数 WebUI 升级。
 
 ---
 
@@ -281,7 +310,7 @@ uv run python -c "import sys, lumio; assert 'matplotlib' not in sys.modules and 
   title   = {Lumio: Local-first parsing and deterministic analysis infrastructure for spectroscopic and optoelectronic data},
   author  = {Lumio Contributors},
   year    = {2026},
-  version = {0.3.0},
+  version = {0.4.0},
   url     = {https://github.com/thanatosmoe/Lumio},
   license = {Apache-2.0}
 }

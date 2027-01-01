@@ -14,7 +14,6 @@
       --primary: #1d4ed8;
       --primary-hover: #1e40af;
       --accent: #06b6d4;
-      --danger: #dc2626;
       --warn-bg: #fffbeb;
       --warn-border: #fde68a;
       --warn-text: #92400e;
@@ -83,11 +82,11 @@
     }
     main {
       display: grid;
-      grid-template-columns: 330px 1fr;
+      grid-template-columns: 335px 1fr;
       flex: 1;
       min-height: 0;
     }
-    @media (max-width: 900px) {
+    @media (max-width: 960px) {
       main { grid-template-columns: 1fr; }
     }
     aside {
@@ -96,13 +95,13 @@
       padding: 16px;
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 12px;
       overflow-y: auto;
     }
     .dropzone {
       border: 2px dashed #cbd5e1;
       border-radius: 10px;
-      padding: 18px 12px;
+      padding: 16px 12px;
       text-align: center;
       cursor: pointer;
       background: #f8fafc;
@@ -120,25 +119,25 @@
       letter-spacing: 0.06em;
       color: var(--muted);
       font-weight: 700;
-      margin: 0 0 8px 0;
+      margin: 0 0 6px 0;
     }
     .control-group {
       border-top: 1px solid var(--border);
-      padding-top: 12px;
+      padding-top: 10px;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 7px;
     }
     label.field {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 12.5px;
+      font-size: 12px;
       gap: 8px;
     }
     label.field select, label.field input[type="number"], label.field input[type="text"] {
-      width: 145px;
-      padding: 5px 8px;
+      width: 148px;
+      padding: 4px 8px;
       border: 1px solid var(--border);
       border-radius: 6px;
       font-size: 12px;
@@ -151,6 +150,19 @@
       gap: 8px;
       font-size: 12.5px;
       cursor: pointer;
+    }
+    details.adv summary {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+    }
+    details.adv .adv-body {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      margin-top: 8px;
     }
     .btn-primary {
       background: var(--primary);
@@ -168,7 +180,7 @@
       padding: 18px 22px;
       display: flex;
       flex-direction: column;
-      gap: 16px;
+      gap: 14px;
       min-width: 0;
     }
     .card {
@@ -205,7 +217,7 @@
     .plot-container {
       position: relative;
       width: 100%;
-      height: 360px;
+      height: 350px;
       border: 1px solid var(--border);
       border-radius: 8px;
       background: #ffffff;
@@ -221,17 +233,30 @@
     }
     .metrics-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
       gap: 10px;
     }
     .metric-box {
       border: 1px solid var(--border);
       border-radius: 8px;
-      padding: 10px 12px;
+      padding: 9px 12px;
       background: var(--bg);
     }
     .metric-box .k { font-size: 11px; color: var(--muted); }
-    .metric-box .v { font-size: 16px; font-weight: 700; margin-top: 2px; font-family: var(--mono); }
+    .metric-box .v { font-size: 15px; font-weight: 700; margin-top: 2px; font-family: var(--mono); }
+    .bottom-split {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+    .bottom-split.with-cie {
+      grid-template-columns: 1fr 310px;
+    }
+    @media (max-width: 1100px) {
+      .bottom-split.with-cie { grid-template-columns: 1fr; }
+    }
+    #cieCard { display: none; text-align: center; }
+    #cieCard svg { max-width: 100%; height: auto; }
     .tabs {
       display: flex;
       gap: 6px;
@@ -261,16 +286,16 @@
       font-family: var(--mono);
       font-size: 12px;
       overflow: auto;
-      max-height: 300px;
+      max-height: 290px;
       white-space: pre-wrap;
     }
     table.data-table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 12.5px;
+      font-size: 12px;
     }
     table.data-table th, table.data-table td {
-      padding: 7px 10px;
+      padding: 7px 8px;
       border-bottom: 1px solid var(--border);
       text-align: right;
     }
@@ -305,9 +330,9 @@
   <main>
     <aside>
       <div class="dropzone" id="dropzone">
-        <strong>Drop raw instrument file here</strong>
-        <span>.txt (Ocean) · .jdx/.dx (JCAMP) · .spc · .wdf · .spa · .csv · .png/.tiff</span>
-        <input type="file" id="fileInput" hidden />
+        <strong>Drop 1 or more instrument files</strong>
+        <span>.txt · .jdx/.dx · .spc · .wdf · .spa · .csv · .png/.tiff<br/>Drop 2+ files for multi-spectrum overlay</span>
+        <input type="file" id="fileInput" multiple hidden />
       </div>
 
       <div id="activeFileLabel" class="readout">No file selected</div>
@@ -327,6 +352,40 @@
             <option value="THz">THz (Frequency)</option>
           </select>
         </label>
+        <details class="adv">
+          <summary>Unit Overrides &amp; Calibration</summary>
+          <div class="adv-body">
+            <label class="field">Source X Unit
+              <select id="sourceXUnit">
+                <option value="">From File</option>
+                <option value="nm">nm</option>
+                <option value="um">um</option>
+                <option value="cm-1">cm-1</option>
+                <option value="eV">eV</option>
+                <option value="THz">THz</option>
+              </select>
+            </label>
+            <label class="field">Source Y Unit
+              <select id="sourceYUnit">
+                <option value="">From File</option>
+                <option value="counts">counts</option>
+                <option value="intensity_au">intensity_au</option>
+                <option value="absorbance">absorbance</option>
+                <option value="transmittance_pct">transmittance_pct</option>
+                <option value="transmittance_frac">transmittance_frac</option>
+                <option value="reflectance_pct">reflectance_pct</option>
+                <option value="reflectance_frac">reflectance_frac</option>
+                <option value="irradiance">irradiance</option>
+              </select>
+            </label>
+            <label class="field">Excitation (nm)
+              <input type="number" id="excitationNm" step="any" placeholder="e.g. 532" />
+            </label>
+            <label class="field">Pixel Pitch (μm)
+              <input type="number" id="pixelSizeUm" step="any" placeholder="e.g. 5.5" />
+            </label>
+          </div>
+        </details>
       </div>
 
       <div class="control-group">
@@ -346,6 +405,15 @@
             <option value="gaussian">Gaussian</option>
           </select>
         </label>
+        <label class="field">Normalize
+          <select id="normalizeSelect">
+            <option value="none">None</option>
+            <option value="max">Peak Max (1.0)</option>
+            <option value="minmax">Min-Max [0, 1]</option>
+            <option value="area">Unit Area</option>
+            <option value="zscore">Z-Score</option>
+          </select>
+        </label>
         <label class="check"><input type="checkbox" id="peaksCheck" checked /> Detect &amp; Fit Peaks</label>
         <label class="field">Peak Model
           <select id="peakModelSelect">
@@ -355,7 +423,7 @@
             <option value="none">Apex Only</option>
           </select>
         </label>
-        <label class="check"><input type="checkbox" id="cieCheck" /> CIE 1931 Colorimetry &amp; CCT</label>
+        <label class="check"><input type="checkbox" id="cieCheck" /> CIE 1931 + CCT + CRI (Ra/R9)</label>
         <label class="field">Tauc Bandgap
           <select id="bandgapSelect">
             <option value="none">Disabled</option>
@@ -364,6 +432,17 @@
           </select>
         </label>
         <label class="check"><input type="checkbox" id="beamCheck" /> 2D Gaussian Beam Fit</label>
+        <details class="adv">
+          <summary>Thin-Film TMM Fit</summary>
+          <div class="adv-body">
+            <label class="field">Film Index n
+              <input type="number" id="thinFilmN" step="any" placeholder="e.g. 1.95" />
+            </label>
+            <label class="field">Substrate Index
+              <input type="number" id="thinFilmSub" step="any" value="1.52" />
+            </label>
+          </div>
+        </details>
       </div>
 
       <button class="btn-primary" id="runBtn" type="button">Run Analysis</button>
@@ -385,6 +464,7 @@
             <span class="readout" id="cursorReadout">Hover plot to inspect</span>
             <button class="btn-outline" id="resetZoomBtn" type="button">Reset Zoom</button>
             <button class="btn-outline" data-export="markdown" type="button">Export .md</button>
+            <button class="btn-outline" data-export="csv" type="button">Export .csv</button>
             <button class="btn-outline" data-export="json" type="button">Export .json</button>
             <button class="btn-outline" data-export="latex" type="button">Export .tex</button>
             <button class="btn-outline" data-export="svg" type="button">Export .svg</button>
@@ -398,25 +478,32 @@
 
       <div class="metrics-grid" id="metricsGrid"></div>
 
-      <div class="card">
-        <div class="tabs">
-          <button class="tab-btn active" data-tab="peaks" type="button">Peaks &amp; Summary</button>
-          <button class="tab-btn" data-tab="markdown" type="button">Markdown</button>
-          <button class="tab-btn" data-tab="latex" type="button">LaTeX</button>
-          <button class="tab-btn" data-tab="json" type="button">OpticsIR JSON</button>
+      <div class="bottom-split" id="bottomSplit">
+        <div class="card">
+          <div class="tabs">
+            <button class="tab-btn active" data-tab="peaks" type="button">Peaks &amp; Summary</button>
+            <button class="tab-btn" data-tab="markdown" type="button">Markdown</button>
+            <button class="tab-btn" data-tab="latex" type="button">LaTeX</button>
+            <button class="tab-btn" data-tab="json" type="button">OpticsIR JSON</button>
+          </div>
+          <div id="tabContent"></div>
         </div>
-        <div id="tabContent"></div>
+        <div class="card" id="cieCard">
+          <div class="card-header"><h2>CIE 1931 Chromaticity</h2></div>
+          <div id="cieDiagram"></div>
+        </div>
       </div>
     </section>
   </main>
 
   <script>
+    const PALETTE = ['#1d4ed8', '#dc2626', '#059669', '#d97706', '#7c3aed', '#0891b2', '#db2777', '#475569'];
     const state = {
-      uploadedFile: null,
+      uploadedFiles: [],
       sampleName: null,
       lastResponse: null,
       activeTab: 'peaks',
-      viewX: null, // [min, max] for interactive zoom
+      viewX: null,
     };
 
     const canvas = document.getElementById('spectrumCanvas');
@@ -457,15 +544,15 @@
     }
 
     function selectSample(name, btnEl) {
-      state.uploadedFile = null;
+      state.uploadedFiles = [];
       state.sampleName = name;
       document.querySelectorAll('.sample-btn').forEach(b => b.classList.remove('active'));
       if (btnEl) btnEl.classList.add('active');
       document.getElementById('activeFileLabel').textContent = `Sample: ${name}`;
-      // Auto-configure smart defaults per built-in sample
       document.getElementById('cieCheck').checked = name.includes('led');
       document.getElementById('bandgapSelect').value = name.includes('bandgap') ? 'direct_allowed' : 'none';
       document.getElementById('baselineSelect').value = name.includes('raman') ? 'als' : 'none';
+      document.getElementById('normalizeSelect').value = 'none';
       document.getElementById('peaksCheck').checked = !name.includes('bandgap') && !name.endsWith('.png') && !name.endsWith('.tiff');
       document.getElementById('beamCheck').checked = name.endsWith('.png') || name.endsWith('.tiff');
       runAnalysis();
@@ -479,45 +566,70 @@
     dropzone.ondrop = e => {
       e.preventDefault();
       dropzone.classList.remove('dragover');
-      if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+      if (e.dataTransfer.files.length) handleFiles(Array.from(e.dataTransfer.files));
     };
-    fileInput.onchange = () => { if (fileInput.files.length) handleFile(fileInput.files[0]); };
+    fileInput.onchange = () => { if (fileInput.files.length) handleFiles(Array.from(fileInput.files)); };
 
-    function handleFile(file) {
-      state.uploadedFile = file;
+    function handleFiles(files) {
+      state.uploadedFiles = files;
       state.sampleName = null;
       document.querySelectorAll('.sample-btn').forEach(b => b.classList.remove('active'));
-      document.getElementById('activeFileLabel').textContent = `Uploaded: ${file.name} (${file.size.toLocaleString()} B)`;
-      const isImg = /\.(png|tif|tiff|bmp)$/i.test(file.name);
-      document.getElementById('beamCheck').checked = isImg;
-      if (isImg) {
-        document.getElementById('peaksCheck').checked = false;
-        document.getElementById('cieCheck').checked = false;
-        document.getElementById('bandgapSelect').value = 'none';
+      if (files.length === 1) {
+        const f = files[0];
+        document.getElementById('activeFileLabel').textContent = `Uploaded: ${f.name} (${f.size.toLocaleString()} B)`;
+        const isImg = /\.(png|tif|tiff|bmp)$/i.test(f.name);
+        document.getElementById('beamCheck').checked = isImg;
+        if (isImg) {
+          document.getElementById('peaksCheck').checked = false;
+          document.getElementById('cieCheck').checked = false;
+          document.getElementById('bandgapSelect').value = 'none';
+        }
+      } else {
+        document.getElementById('activeFileLabel').textContent = `Batch Overlay: ${files.length} files`;
+        if (document.getElementById('normalizeSelect').value === 'none') {
+          document.getElementById('normalizeSelect').value = 'max';
+        }
       }
       runAnalysis();
     }
 
     async function runAnalysis() {
-      if (!state.uploadedFile && !state.sampleName) return;
+      if (!state.uploadedFiles.length && !state.sampleName) return;
       const errBox = document.getElementById('errorBox');
       const warnBox = document.getElementById('warnBox');
       errBox.className = 'alert';
       warnBox.className = 'alert';
 
+      if (state.uploadedFiles.length >= 2) {
+        await runBatchCompare();
+        return;
+      }
+
       const fd = new FormData();
-      if (state.uploadedFile) fd.append('file', state.uploadedFile);
+      if (state.uploadedFiles.length === 1) fd.append('file', state.uploadedFiles[0]);
       else fd.append('sample_name', state.sampleName);
 
       fd.append('reader', document.getElementById('readerSelect').value);
       fd.append('target_x_unit', document.getElementById('targetXUnit').value);
+      fd.append('x_unit', document.getElementById('sourceXUnit').value);
+      fd.append('y_unit', document.getElementById('sourceYUnit').value);
+      const exc = document.getElementById('excitationNm').value;
+      if (exc) fd.append('excitation_wavelength_nm', exc);
+      const pitch = document.getElementById('pixelSizeUm').value;
+      if (pitch) fd.append('pixel_size_um', pitch);
       fd.append('baseline', document.getElementById('baselineSelect').value);
       fd.append('smooth', document.getElementById('smoothSelect').value);
+      fd.append('normalize', document.getElementById('normalizeSelect').value);
       fd.append('find_peaks', document.getElementById('peaksCheck').checked ? 'true' : 'false');
       fd.append('peak_model', document.getElementById('peakModelSelect').value);
       fd.append('colorimetry', document.getElementById('cieCheck').checked ? 'true' : 'false');
       fd.append('bandgap', document.getElementById('bandgapSelect').value);
       fd.append('fit_beam', document.getElementById('beamCheck').checked ? 'true' : 'false');
+      const tfn = document.getElementById('thinFilmN').value;
+      if (tfn) {
+        fd.append('thin_film_n', tfn);
+        fd.append('thin_film_n_substrate', document.getElementById('thinFilmSub').value || '1.52');
+      }
 
       const res = await fetch('/api/analyze', { method: 'POST', body: fd });
       const data = await res.json();
@@ -530,10 +642,51 @@
 
       state.lastResponse = data;
       state.viewX = null;
-      renderAll(data);
+      renderSingle(data);
     }
 
-    function renderAll(data) {
+    async function runBatchCompare() {
+      const fd = new FormData();
+      state.uploadedFiles.forEach(f => fd.append('files', f));
+      fd.append('target_x_unit', document.getElementById('targetXUnit').value);
+      fd.append('baseline', document.getElementById('baselineSelect').value);
+      fd.append('smooth', document.getElementById('smoothSelect').value);
+      fd.append('normalize', document.getElementById('normalizeSelect').value);
+      fd.append('find_peaks', document.getElementById('peaksCheck').checked ? 'true' : 'false');
+      fd.append('peak_model', document.getElementById('peakModelSelect').value);
+      fd.append('colorimetry', document.getElementById('cieCheck').checked ? 'true' : 'false');
+      fd.append('bandgap', document.getElementById('bandgapSelect').value);
+
+      const res = await fetch('/api/compare', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (!res.ok) {
+        const errBox = document.getElementById('errorBox');
+        errBox.textContent = data.error ? `[${data.error.code}] ${data.error.message}` : (data.detail || 'Comparison failed');
+        errBox.className = 'alert error';
+        return;
+      }
+
+      state.lastResponse = data;
+      state.viewX = null;
+      renderBatch(data);
+    }
+
+    function renderBatch(data) {
+      document.getElementById('plotTitle').textContent = `Multi-Spectrum Comparison (${data.rows.length} files)`;
+      document.getElementById('metaPanel').style.display = 'none';
+      document.getElementById('cieCard').style.display = 'none';
+      document.getElementById('bottomSplit').classList.remove('with-cie');
+      document.getElementById('svgBeamView').style.display = 'none';
+      canvas.style.display = 'block';
+
+      const mg = document.getElementById('metricsGrid');
+      mg.innerHTML = `<div class="metric-box"><div class="k">Compared Files</div><div class="v">${data.rows.length}</div></div>`
+        + `<div class="metric-box"><div class="k">Normalization</div><div class="v">${escapeHtml(document.getElementById('normalizeSelect').value)}</div></div>`;
+      drawOverlay();
+      renderTab();
+    }
+
+    function renderSingle(data) {
       const s = data.summary;
       document.getElementById('plotTitle').textContent = `${s.source.file_name} (${s.source.reader})`;
 
@@ -543,7 +696,6 @@
         warnBox.className = 'alert warn';
       }
 
-      // Metadata panel
       const mp = document.getElementById('metaPanel');
       const ml = document.getElementById('metaList');
       mp.style.display = 'block';
@@ -557,34 +709,42 @@
       if (s.instrument.integration_time_ms) rows.push(`Integration: ${s.instrument.integration_time_ms} ms`);
       ml.innerHTML = rows.map(r => `<div>${escapeHtml(r)}</div>`).join('');
 
-      // Metrics cards
       const mg = document.getElementById('metricsGrid');
       const cards = [];
       if (s.raw) {
         cards.push({ k: 'Data Points', v: s.raw.point_count });
         cards.push({ k: `X Range (${s.raw.x_axis.unit})`, v: `${s.raw.x_min.toFixed(1)}–${s.raw.x_max.toFixed(1)}` });
       }
-      if (s.beam_image) {
-        cards.push({ k: 'Frame Size', v: `${s.beam_image.width}×${s.beam_image.height}` });
-      }
-      if (s.peaks && s.peaks.length) {
-        cards.push({ k: 'Fitted Peaks', v: `${s.peaks.length} (max ${s.peaks[0].center.toFixed(1)})` });
-      }
+      if (s.beam_image) cards.push({ k: 'Frame Size', v: `${s.beam_image.width}×${s.beam_image.height}` });
+      if (s.peaks && s.peaks.length) cards.push({ k: 'Fitted Peaks', v: `${s.peaks.length} (max ${s.peaks[0].center.toFixed(1)})` });
       if (s.colorimetry) {
         const c = s.colorimetry;
         cards.push({ k: 'CIE 1931 (x, y)', v: `(${c.cie_x.toFixed(4)}, ${c.cie_y.toFixed(4)})` });
         cards.push({ k: 'CCT / Duv', v: c.cct_k ? `${c.cct_k.toFixed(0)} K (${c.duv >= 0 ? '+' : ''}${c.duv.toFixed(4)})` : 'Off-locus' });
+        if (c.cri_ra !== null && c.cri_ra !== undefined) {
+          cards.push({ k: 'CRI Ra / R9', v: `${c.cri_ra.toFixed(1)} / ${c.cri_r9.toFixed(1)}` });
+        }
       }
-      if (s.bandgap) {
-        cards.push({ k: `Tauc Eg (${s.bandgap.transition})`, v: `${s.bandgap.eg_ev.toFixed(3)} eV (R²=${s.bandgap.r_squared.toFixed(4)})` });
-      }
+      if (s.bandgap) cards.push({ k: `Tauc Eg (${s.bandgap.transition})`, v: `${s.bandgap.eg_ev.toFixed(3)} eV (R²=${s.bandgap.r_squared.toFixed(4)})` });
+      if (s.thin_film) cards.push({ k: `TMM Thickness (${s.thin_film.mode})`, v: `${s.thin_film.thickness_nm.toFixed(1)} nm (R²=${s.thin_film.r_squared.toFixed(4)})` });
       if (s.beam) {
         cards.push({ k: `1/e² Diameter (${s.beam.unit})`, v: `${s.beam.width_1e2_major.toFixed(2)} × ${s.beam.width_1e2_minor.toFixed(2)}` });
         cards.push({ k: 'Ellipticity / R²', v: `${s.beam.ellipticity.toFixed(3)} / ${s.beam.r_squared.toFixed(4)}` });
       }
       mg.innerHTML = cards.map(c => `<div class="metric-box"><div class="k">${escapeHtml(c.k)}</div><div class="v">${escapeHtml(String(c.v))}</div></div>`).join('');
 
-      // Plot view
+      // CIE Horseshoe card
+      const cieCard = document.getElementById('cieCard');
+      const bottomSplit = document.getElementById('bottomSplit');
+      if (data.exports.cie_svg) {
+        cieCard.style.display = 'block';
+        bottomSplit.classList.add('with-cie');
+        document.getElementById('cieDiagram').innerHTML = data.exports.cie_svg;
+      } else {
+        cieCard.style.display = 'none';
+        bottomSplit.classList.remove('with-cie');
+      }
+
       const beamDiv = document.getElementById('svgBeamView');
       if (data.plot.modality === 'beam_image_2d') {
         canvas.style.display = 'none';
@@ -598,8 +758,80 @@
       renderTab();
     }
 
+    function drawOverlay() {
+      const data = state.lastResponse;
+      if (!data || data.mode !== 'compare' || !data.series.length) return;
+      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.max(100, Math.round(rect.width * dpr));
+      canvas.height = Math.max(100, Math.round(rect.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const W = rect.width, H = rect.height;
+      const ml = 62, mr = 20, mt = 18, mb = 40;
+      const pw = W - ml - mr, ph = H - mt - mb;
+
+      let xFullMin = Infinity, xFullMax = -Infinity, yMin = Infinity, yMax = -Infinity;
+      data.series.forEach(s => {
+        for (let i = 0; i < s.x.length; i++) {
+          if (s.x[i] < xFullMin) xFullMin = s.x[i];
+          if (s.x[i] > xFullMax) xFullMax = s.x[i];
+        }
+      });
+      const [xMin, xMax] = state.viewX || [xFullMin, xFullMax];
+      data.series.forEach(s => {
+        for (let i = 0; i < s.x.length; i++) {
+          if (s.x[i] >= xMin && s.x[i] <= xMax) {
+            if (s.y[i] < yMin) yMin = s.y[i];
+            if (s.y[i] > yMax) yMax = s.y[i];
+          }
+        }
+      });
+      if (!isFinite(yMin) || yMax <= yMin) { yMin = 0; yMax = 1; }
+      const yPad = (yMax - yMin) * 0.08;
+      yMin -= yPad * 0.4; yMax += yPad;
+
+      const mx = v => ml + ((v - xMin) / Math.max(xMax - xMin, 1e-12)) * pw;
+      const my = v => mt + ph - ((v - yMin) / Math.max(yMax - yMin, 1e-12)) * ph;
+
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 1; ctx.fillStyle = '#475569'; ctx.font = '11px -apple-system, sans-serif';
+      for (let i = 0; i <= 5; i++) {
+        const xv = xMin + (i / 5) * (xMax - xMin), px = mx(xv);
+        ctx.beginPath(); ctx.moveTo(px, mt); ctx.lineTo(px, mt + ph); ctx.stroke();
+        ctx.textAlign = 'center'; ctx.fillText(xv.toFixed(1), px, mt + ph + 16);
+        const yv = yMin + (i / 5) * (yMax - yMin), py = my(yv);
+        ctx.beginPath(); ctx.moveTo(ml, py); ctx.lineTo(ml + pw, py); ctx.stroke();
+        ctx.textAlign = 'right'; ctx.fillText(yv.toPrecision(3), ml - 6, py + 4);
+      }
+
+      ctx.save(); ctx.beginPath(); ctx.rect(ml, mt, pw, ph); ctx.clip();
+      data.series.forEach((s, idx) => {
+        ctx.strokeStyle = PALETTE[idx % PALETTE.length]; ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        for (let i = 0; i < s.x.length; i++) {
+          const px = mx(s.x[i]), py = my(s.y[i]);
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+      });
+      ctx.restore();
+
+      ctx.strokeStyle = '#334155'; ctx.lineWidth = 1.2; ctx.strokeRect(ml, mt, pw, ph);
+      // Legend
+      data.series.forEach((s, idx) => {
+        const ly = mt + 14 + idx * 16;
+        ctx.fillStyle = PALETTE[idx % PALETTE.length];
+        ctx.fillRect(ml + pw - 165, ly - 5, 14, 3);
+        ctx.fillStyle = '#0f172a'; ctx.textAlign = 'left';
+        ctx.fillText(s.name.slice(0, 22), ml + pw - 146, ly);
+      });
+    }
+
     function drawSpectrum(hoverClientX = null) {
-      if (!state.lastResponse || state.lastResponse.plot.modality === 'beam_image_2d') return;
+      if (!state.lastResponse) return;
+      if (state.lastResponse.mode === 'compare') { drawOverlay(); return; }
+      if (state.lastResponse.plot.modality === 'beam_image_2d') return;
       const p = state.lastResponse.plot;
       const rect = canvas.getBoundingClientRect();
       const dpr = window.devicePixelRatio || 1;
@@ -629,72 +861,46 @@
       if (p.baseline.length) scanRange(xs, p.baseline);
       if (!isFinite(yMin) || yMax <= yMin) { yMin = 0; yMax = 1; }
       const yPad = (yMax - yMin) * 0.08;
-      yMin -= yPad * 0.4;
-      yMax += yPad;
+      yMin -= yPad * 0.4; yMax += yPad;
 
       const mx = v => ml + ((v - xMin) / Math.max(xMax - xMin, 1e-12)) * pw;
       const my = v => mt + ph - ((v - yMin) / Math.max(yMax - yMin, 1e-12)) * ph;
 
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, W, H);
-
-      // Grid
-      ctx.strokeStyle = '#e2e8f0';
-      ctx.lineWidth = 1;
-      ctx.fillStyle = '#475569';
-      ctx.font = '11px -apple-system, sans-serif';
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 1; ctx.fillStyle = '#475569'; ctx.font = '11px -apple-system, sans-serif';
       for (let i = 0; i <= 5; i++) {
-        const xv = xMin + (i / 5) * (xMax - xMin);
-        const px = mx(xv);
+        const xv = xMin + (i / 5) * (xMax - xMin), px = mx(xv);
         ctx.beginPath(); ctx.moveTo(px, mt); ctx.lineTo(px, mt + ph); ctx.stroke();
-        ctx.textAlign = 'center';
-        ctx.fillText(xv.toFixed(1), px, mt + ph + 16);
-
-        const yv = yMin + (i / 5) * (yMax - yMin);
-        const py = my(yv);
+        ctx.textAlign = 'center'; ctx.fillText(xv.toFixed(1), px, mt + ph + 16);
+        const yv = yMin + (i / 5) * (yMax - yMin), py = my(yv);
         ctx.beginPath(); ctx.moveTo(ml, py); ctx.lineTo(ml + pw, py); ctx.stroke();
-        ctx.textAlign = 'right';
-        ctx.fillText(yv.toPrecision(3), ml - 6, py + 4);
+        ctx.textAlign = 'right'; ctx.fillText(yv.toPrecision(3), ml - 6, py + 4);
       }
 
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(ml, mt, pw, ph);
-      ctx.clip();
-
+      ctx.save(); ctx.beginPath(); ctx.rect(ml, mt, pw, ph); ctx.clip();
       const drawLine = (ax, ay, color, width, dash = []) => {
         if (!ax.length) return;
-        ctx.strokeStyle = color;
-        ctx.lineWidth = width;
-        ctx.setLineDash(dash);
+        ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash);
         ctx.beginPath();
         for (let i = 0; i < ax.length; i++) {
           const px = mx(ax[i]), py = my(ay[i]);
           if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
         }
-        ctx.stroke();
-        ctx.setLineDash([]);
+        ctx.stroke(); ctx.setLineDash([]);
       };
 
       if (p.has_processed && p.raw_x.length) drawLine(p.raw_x, p.raw_y, 'rgba(148,163,184,0.8)', 1.3);
       if (p.baseline.length) drawLine(xs, p.baseline, '#d97706', 1.4, [5, 4]);
       drawLine(xs, ys, '#1d4ed8', 1.9);
 
-      // Peak markers
       (p.peaks || []).forEach(pk => {
         const px = mx(pk.center), py = my(pk.height);
-        ctx.strokeStyle = 'rgba(239,68,68,0.6)';
-        ctx.setLineDash([3, 3]);
-        ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px, mt + ph); ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.fillStyle = '#ef4444';
-        ctx.beginPath(); ctx.arc(px, py, 3.5, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#b91c1c';
-        ctx.textAlign = 'center';
-        ctx.fillText(pk.center.toFixed(1), px, Math.max(mt + 12, py - 8));
+        ctx.strokeStyle = 'rgba(239,68,68,0.6)'; ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px, mt + ph); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(px, py, 3.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#b91c1c'; ctx.textAlign = 'center'; ctx.fillText(pk.center.toFixed(1), px, Math.max(mt + 12, py - 8));
       });
 
-      // Crosshair on hover
       if (hoverClientX !== null && hoverClientX >= ml && hoverClientX <= ml + pw) {
         const xHover = xMin + ((hoverClientX - ml) / pw) * (xMax - xMin);
         let bestIdx = 0, bestDist = Infinity;
@@ -703,23 +909,15 @@
           if (d < bestDist) { bestDist = d; bestIdx = i; }
         }
         const px = mx(xs[bestIdx]), py = my(ys[bestIdx]);
-        ctx.strokeStyle = '#94a3b8';
-        ctx.setLineDash([3, 3]);
-        ctx.beginPath(); ctx.moveTo(px, mt); ctx.lineTo(px, mt + ph); ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.fillStyle = '#1d4ed8';
-        ctx.beginPath(); ctx.arc(px, py, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#94a3b8'; ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.moveTo(px, mt); ctx.lineTo(px, mt + ph); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = '#1d4ed8'; ctx.beginPath(); ctx.arc(px, py, 4, 0, Math.PI * 2); ctx.fill();
         document.getElementById('cursorReadout').textContent = `x = ${xs[bestIdx].toFixed(3)} ${p.x_unit}, y = ${ys[bestIdx].toFixed(4)} ${p.y_unit}`;
       }
       ctx.restore();
 
-      // Axis frame & titles
-      ctx.strokeStyle = '#334155';
-      ctx.lineWidth = 1.2;
-      ctx.strokeRect(ml, mt, pw, ph);
-      ctx.fillStyle = '#334155';
-      ctx.font = '12px -apple-system, sans-serif';
-      ctx.textAlign = 'center';
+      ctx.strokeStyle = '#334155'; ctx.lineWidth = 1.2; ctx.strokeRect(ml, mt, pw, ph);
+      ctx.fillStyle = '#334155'; ctx.font = '12px -apple-system, sans-serif'; ctx.textAlign = 'center';
       ctx.fillText(`${p.x_label} (${p.x_unit})`, ml + pw / 2, H - 6);
     }
 
@@ -728,10 +926,15 @@
       drawSpectrum(e.clientX - r.left);
     });
     canvas.addEventListener('wheel', e => {
-      if (!state.lastResponse || state.lastResponse.plot.modality === 'beam_image_2d') return;
+      if (!state.lastResponse || (state.lastResponse.plot && state.lastResponse.plot.modality === 'beam_image_2d')) return;
       e.preventDefault();
-      const xs = state.lastResponse.plot.proc_x;
-      const fullMin = Math.min(...xs), fullMax = Math.max(...xs);
+      let fullMin = Infinity, fullMax = -Infinity;
+      if (state.lastResponse.mode === 'compare') {
+        state.lastResponse.series.forEach(s => { fullMin = Math.min(fullMin, ...s.x); fullMax = Math.max(fullMax, ...s.x); });
+      } else {
+        fullMin = Math.min(...state.lastResponse.plot.proc_x);
+        fullMax = Math.max(...state.lastResponse.plot.proc_x);
+      }
       const [curMin, curMax] = state.viewX || [fullMin, fullMax];
       const factor = e.deltaY < 0 ? 0.8 : 1.25;
       const center = 0.5 * (curMin + curMax);
@@ -745,10 +948,21 @@
     function renderTab() {
       const el = document.getElementById('tabContent');
       if (!state.lastResponse) { el.innerHTML = '<div class="readout">Run analysis to view results.</div>'; return; }
-      const { summary, exports } = state.lastResponse;
+      const resp = state.lastResponse;
       if (state.activeTab === 'peaks') {
-        if (summary.peaks && summary.peaks.length > 0) {
-          const rows = summary.peaks.map((p, i) => `<tr>
+        if (resp.mode === 'compare') {
+          const rows = resp.rows.map(r => `<tr>
+            <td>${escapeHtml(r.file_name)}</td>
+            <td>${r.points}</td>
+            <td>${r.primary_peak !== null ? r.primary_peak : '—'}</td>
+            <td>${r.primary_fwhm !== null ? r.primary_fwhm : '—'}</td>
+            <td>${r.cct_k !== null ? r.cct_k + ' K' : '—'}</td>
+            <td>${r.cri_ra !== null ? r.cri_ra : '—'}</td>
+            <td>${r.eg_ev !== null ? r.eg_ev + ' eV' : '—'}</td>
+          </tr>`).join('');
+          el.innerHTML = `<table class="data-table"><thead><tr><th>File</th><th>Points</th><th>Peak</th><th>FWHM</th><th>CCT</th><th>Ra</th><th>Eg</th></tr></thead><tbody>${rows}</tbody></table>`;
+        } else if (resp.summary.peaks && resp.summary.peaks.length > 0) {
+          const rows = resp.summary.peaks.map((p, i) => `<tr>
             <td>#${i + 1}</td>
             <td>${p.center.toFixed(3)}</td>
             <td>${p.height.toFixed(3)}</td>
@@ -759,14 +973,14 @@
           </tr>`).join('');
           el.innerHTML = `<table class="data-table"><thead><tr><th>Peak</th><th>Center</th><th>Height</th><th>FWHM</th><th>Area</th><th>Model</th><th>R²</th></tr></thead><tbody>${rows}</tbody></table>`;
         } else {
-          el.innerHTML = `<pre class="code-pane">${escapeHtml(exports.markdown)}</pre>`;
+          el.innerHTML = `<pre class="code-pane">${escapeHtml(resp.exports.markdown)}</pre>`;
         }
       } else if (state.activeTab === 'markdown') {
-        el.innerHTML = `<pre class="code-pane">${escapeHtml(exports.markdown)}</pre>`;
+        el.innerHTML = `<pre class="code-pane">${escapeHtml(resp.exports.markdown)}</pre>`;
       } else if (state.activeTab === 'latex') {
-        el.innerHTML = `<pre class="code-pane">${escapeHtml(exports.latex)}</pre>`;
+        el.innerHTML = `<pre class="code-pane">${escapeHtml(resp.exports.latex)}</pre>`;
       } else {
-        el.innerHTML = `<pre class="code-pane">${escapeHtml(exports.json_summary)}</pre>`;
+        el.innerHTML = `<pre class="code-pane">${escapeHtml(resp.exports.json_summary)}</pre>`;
       }
     }
 
@@ -783,20 +997,21 @@
       btn.onclick = () => {
         if (!state.lastResponse) return;
         const kind = btn.dataset.export;
-        const base = state.lastResponse.summary.source.file_name.replace(/\.[^.]+$/, '');
+        const resp = state.lastResponse;
+        const base = resp.mode === 'compare' ? 'lumio_comparison' : resp.summary.source.file_name.replace(/\.[^.]+$/, '');
         const map = {
-          markdown: [state.lastResponse.exports.markdown, `${base}_report.md`, 'text/markdown'],
-          json: [state.lastResponse.exports.json_summary, `${base}_summary.json`, 'application/json'],
-          latex: [state.lastResponse.exports.latex, `${base}_table.tex`, 'text/plain'],
-          svg: [state.lastResponse.exports.svg, `${base}_plot.svg`, 'image/svg+xml'],
+          markdown: [resp.exports.markdown, `${base}_report.md`, 'text/markdown'],
+          csv: [resp.exports.csv || '', `${base}.csv`, 'text/csv'],
+          json: [resp.exports.json_summary, `${base}_summary.json`, 'application/json'],
+          latex: [resp.exports.latex, `${base}_table.tex`, 'text/plain'],
+          svg: [resp.exports.svg, `${base}_plot.svg`, 'image/svg+xml'],
         };
         const [content, filename, mime] = map[kind];
+        if (!content) return;
         const blob = new Blob([content], { type: mime });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
-        a.href = url;
-        a.download = filename;
-        a.click();
+        a.href = url; a.download = filename; a.click();
         URL.revokeObjectURL(url);
       };
     });

@@ -1,4 +1,4 @@
-"""Deterministic CIE 1931 2-degree colorimetry, UCS u'v', Planckian CCT/Duv, and dominant wavelength."""
+"""Deterministic CIE 1931 2-deg colorimetry, UCS u'v', Planckian CCT/Duv, and CIE 13.3 CRI (Ra, R9)."""
 
 from __future__ import annotations
 
@@ -11,13 +11,16 @@ from scipy.optimize import minimize_scalar
 from ..errors import AnalysisNotApplicableError, InsufficientSignalError
 from ..schema import ColorimetryMetrics, DiagnosticWarning, OpticsIR, ProvenanceStep
 from ._data.cie1931 import CIE1931_2DEG_5NM
+from ._data.cie_tcs import CIE_DAYLIGHT_BASIS_10NM, CIE_TCS01_09_10NM
 from .units import convert_x_values
 
-# Second radiation constant c2 = h*c/k_B in nm*K (CIE 1931 / CODATA 2018: 1.4388e7 nm*K)
+# Second radiation constant c2 = h*c/k_B in nm*K (CIE 1931 / CODATA: 1.4388e7 nm*K)
 _PLANCK_C2_NM_K = 1.4388e7
 
-# Fine 1 nm CIE 1931 observer grid cached lazily on first call
+# Lazily cached 1 nm interpolated reference tables
 _CMF_1NM_CACHE: tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray] | None = None
+_TCS_1NM_CACHE: np.ndarray | None = None
+_DAYLIGHT_1NM_CACHE: tuple[np.ndarray, np.ndarray, np.ndarray] | None = None
 
 
 def _get_cmf_1nm() -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
@@ -33,6 +36,31 @@ def _get_cmf_1nm() -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     return _CMF_1NM_CACHE
 
 
+def _get_tcs_1nm() -> np.ndarray:
+    """Return (9, 401) array of CIE 13.3 TCS01-TCS09 spectral reflectances on 380-780 nm 1 nm grid."""
+    global _TCS_1NM_CACHE
+    if _TCS_1NM_CACHE is None:
+        raw = np.asarray(CIE_TCS01_09_10NM, dtype=np.float64)
+        wl_10 = raw[:, 0]
+        wl_1 = np.arange(380.0, 781.0, 1.0, dtype=np.float64)
+        rows = [np.clip(CubicSpline(wl_10, raw[:, i])(wl_1), 0.0, 1.0) for i in range(1, 10)]
+        _TCS_1NM_CACHE = np.vstack(rows)
+    return _TCS_1NM_CACHE
+
+
+def _get_daylight_basis_1nm() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    global _DAYLIGHT_1NM_CACHE
+    if _DAYLIGHT_1NM_CACHE is None:
+        raw = np.asarray(CIE_DAYLIGHT_BASIS_10NM, dtype=np.float64)
+        wl_10 = raw[:, 0]
+        wl_1 = np.arange(380.0, 781.0, 1.0, dtype=np.float64)
+        s0 = CubicSpline(wl_10, raw[:, 1])(wl_1)
+        s1 = CubicSpline(wl_10, raw[:, 2])(wl_1)
+        s2 = CubicSpline(wl_10, raw[:, 3])(wl_1)
+        _DAYLIGHT_1NM_CACHE = (s0, s1, s2)
+    return _DAYLIGHT_1NM_CACHE
+
+
 def _xy_to_ucs_1960(x: float, y: float) -> tuple[float, float]:
     denom = -2.0 * x + 12.0 * y + 3.0
     if abs(denom) < 1e-12:
@@ -40,10 +68,30 @@ def _xy_to_ucs_1960(x: float, y: float) -> tuple[float, float]:
     return (4.0 * x) / denom, (6.0 * y) / denom
 
 
+def _planckian_spd_1nm(temp_k: float) -> np.ndarray:
+    wl, _, _, _ = _get_cmf_1nm()
+    exponent = np.clip(_PLANCK_C2_NM_K / (wl * temp_k), 1e-6, 700.0)
+    return np.power(wl, -5.0) / np.expm1(exponent)
+
+
+def _daylight_spd_1nm(cct_k: float) -> np.ndarray:
+    """Compute CIE 015 D-series standard daylight illuminant SPD for CCT in [4000, 25000] K."""
+    t = max(4000.0, min(25000.0, cct_k))
+    if t <= 7000.0:
+        x_d = -4.6070e9 / (t**3) + 2.9678e6 / (t**2) + 0.09911e3 / t + 0.244063
+    else:
+        x_d = -2.0064e9 / (t**3) + 1.9018e6 / (t**2) + 0.24748e3 / t + 0.237040
+    y_d = -3.000 * (x_d**2) + 2.870 * x_d - 0.275
+    denom = 0.0241 + 0.2562 * x_d - 0.7341 * y_d
+    m1 = (-1.3515 - 1.7703 * x_d + 5.9114 * y_d) / denom
+    m2 = (0.0300 - 31.4424 * x_d + 30.0717 * y_d) / denom
+    s0, s1, s2 = _get_daylight_basis_1nm()
+    return np.clip(s0 + m1 * s1 + m2 * s2, 0.0, None)
+
+
 def _planckian_uv_1960(temp_k: float) -> tuple[float, float]:
     wl, x_bar, y_bar, z_bar = _get_cmf_1nm()
-    exponent = np.clip(_PLANCK_C2_NM_K / (wl * temp_k), 1e-6, 700.0)
-    spd = np.power(wl, -5.0) / np.expm1(exponent)
+    spd = _planckian_spd_1nm(temp_k)
     X = float(np.trapezoid(spd * x_bar, wl))
     Y = float(np.trapezoid(spd * y_bar, wl))
     Z = float(np.trapezoid(spd * z_bar, wl))
@@ -57,7 +105,6 @@ def _compute_cct_and_duv(cie_x: float, cie_y: float) -> tuple[float | None, floa
     """Compute exact Planckian-locus CCT (K) and signed Duv in CIE 1960 UCS."""
     u_t, v_t = _xy_to_ucs_1960(cie_x, cie_y)
 
-    # Coarse log-spaced grid search over 1000 K - 40000 K
     grid_t = np.geomspace(1000.0, 40000.0, 80)
     best_idx = 0
     best_d2 = float("inf")
@@ -82,10 +129,89 @@ def _compute_cct_and_duv(cie_x: float, cie_y: float) -> tuple[float | None, floa
     sign = 1.0 if (v_t - v_p) >= 0.0 else -1.0
     duv = sign * dist
 
-    # CIE defines CCT meaningfully within |Duv| <= 0.05 of the Planckian locus
     if abs(duv) > 0.05 or t_opt <= 1005.0 or t_opt >= 39900.0:
         return None, duv
     return t_opt, duv
+
+
+def _cd_transform(u: float, v: float) -> tuple[float, float]:
+    c = (4.0 - u - 10.0 * v) / max(v, 1e-12)
+    d = (1.708 * v + 0.404 - 1.481 * u) / max(v, 1e-12)
+    return c, d
+
+
+def _compute_cri_ra_r9(spd_1nm: np.ndarray, cct_k: float) -> tuple[float, float]:
+    """Compute exact CIE 13.3-1995 General CRI (Ra) and special red index (R9)."""
+    wl, x_bar, y_bar, z_bar = _get_cmf_1nm()
+    tcs = _get_tcs_1nm()
+
+    # Reference illuminant per CIE 13.3: Planckian (< 5000 K) or CIE Daylight (>= 5000 K)
+    ref_spd = _planckian_spd_1nm(cct_k) if cct_k < 5000.0 else _daylight_spd_1nm(cct_k)
+
+    # Normalize both SPDs to Y = 100
+    y_k_norm = float(np.trapezoid(spd_1nm * y_bar, wl))
+    y_r_norm = float(np.trapezoid(ref_spd * y_bar, wl))
+    k_spd = spd_1nm * (100.0 / max(y_k_norm, 1e-18))
+    r_spd = ref_spd * (100.0 / max(y_r_norm, 1e-18))
+
+    def _xyz_to_uv(X: float, Y: float, Z: float) -> tuple[float, float]:
+        s = X + Y + Z
+        if s <= 1e-18:
+            return 0.0, 0.0
+        return _xy_to_ucs_1960(X / s, Y / s)
+
+    # White point (u, v) for test (k) and reference (r)
+    uk, vk = _xyz_to_uv(
+        float(np.trapezoid(k_spd * x_bar, wl)),
+        100.0,
+        float(np.trapezoid(k_spd * z_bar, wl)),
+    )
+    ur, vr = _xyz_to_uv(
+        float(np.trapezoid(r_spd * x_bar, wl)),
+        100.0,
+        float(np.trapezoid(r_spd * z_bar, wl)),
+    )
+    ck, dk = _cd_transform(uk, vk)
+    cr, dr = _cd_transform(ur, vr)
+
+    r_scores: list[float] = []
+    for i in range(9):
+        rho = tcs[i]
+        # Test sample under test source
+        Xk_i = float(np.trapezoid(k_spd * rho * x_bar, wl))
+        Yk_i = float(np.trapezoid(k_spd * rho * y_bar, wl))
+        Zk_i = float(np.trapezoid(k_spd * rho * z_bar, wl))
+        uk_i, vk_i = _xyz_to_uv(Xk_i, Yk_i, Zk_i)
+
+        # von Kries chromatic adaptation (CIE 13.3 eq. 6-7)
+        ck_i, dk_i = _cd_transform(uk_i, vk_i)
+        c_ratio = (cr / max(ck, 1e-12)) * ck_i
+        d_ratio = (dr / max(dk, 1e-12)) * dk_i
+        denom_adapt = 16.518 + 1.481 * c_ratio - d_ratio
+        uk_prime = (10.872 + 0.404 * c_ratio - 4.0 * d_ratio) / denom_adapt
+        vk_prime = 5.520 / denom_adapt
+
+        # Test sample under reference source
+        Xr_i = float(np.trapezoid(r_spd * rho * x_bar, wl))
+        Yr_i = float(np.trapezoid(r_spd * rho * y_bar, wl))
+        Zr_i = float(np.trapezoid(r_spd * rho * z_bar, wl))
+        ur_i, vr_i = _xyz_to_uv(Xr_i, Yr_i, Zr_i)
+
+        # CIE 1964 U*V*W* uniform color space
+        Wk = 25.0 * (max(Yk_i, 0.0) ** (1.0 / 3.0)) - 17.0
+        Uk = 13.0 * Wk * (uk_prime - ur)
+        Vk = 13.0 * Wk * (vk_prime - vr)
+
+        Wr = 25.0 * (max(Yr_i, 0.0) ** (1.0 / 3.0)) - 17.0
+        Ur = 13.0 * Wr * (ur_i - ur)
+        Vr = 13.0 * Wr * (vr_i - vr)
+
+        delta_e = math.sqrt((Wk - Wr) ** 2 + (Uk - Ur) ** 2 + (Vk - Vr) ** 2)
+        r_scores.append(100.0 - 4.6 * delta_e)
+
+    ra = sum(r_scores[:8]) / 8.0
+    r9 = r_scores[8]
+    return float(ra), float(r9)
 
 
 def _compute_dominant_wavelength(cie_x: float, cie_y: float) -> float | None:
@@ -103,7 +229,6 @@ def _compute_dominant_wavelength(cie_x: float, cie_y: float) -> float | None:
     sx = x_bar[valid] / totals[valid]
     sy = y_bar[valid] / totals[valid]
 
-    # Ray P(t) = W + t * (dx, dy), t > 0 intersects segment S[i] + u * (S[i+1] - S[i]), u in [0, 1]
     best_t = float("inf")
     best_wl: float | None = None
     for i in range(len(wl_v) - 1):
@@ -124,7 +249,7 @@ def _compute_dominant_wavelength(cie_x: float, cie_y: float) -> float | None:
 
 
 def compute_colorimetry(ir: OpticsIR) -> OpticsIR:
-    """Compute CIE 1931 2-deg chromaticity, CIE 1976 u'v', Planckian CCT/Duv, and spectral metrics.
+    """Compute CIE 1931 2-deg chromaticity, CIE 1976 u'v', Planckian CCT/Duv, and CIE 13.3 CRI (Ra, R9).
 
     Requires an X-axis convertible to nanometers (``nm``) with overlap in the visible
     band (380-780 nm). Emits a warning if the measured spectrum does not span 400-700 nm.
@@ -158,7 +283,6 @@ def compute_colorimetry(ir: OpticsIR) -> OpticsIR:
     wl = wl_raw[order]
     spd = y_arr[order]
 
-    # Check overlap with visible window [380, 780] nm
     vis_lo = max(380.0, float(wl[0]))
     vis_hi = min(780.0, float(wl[-1]))
     if vis_hi - vis_lo < 10.0:
@@ -178,7 +302,6 @@ def compute_colorimetry(ir: OpticsIR) -> OpticsIR:
             )
         )
 
-    # Clip negative baseline noise to zero for physically non-negative spectral power distribution
     spd_pos = np.clip(spd, 0.0, None)
     if float(np.max(spd_pos)) <= 0.0:
         raise InsufficientSignalError(
@@ -204,16 +327,20 @@ def compute_colorimetry(ir: OpticsIR) -> OpticsIR:
     cie_v_prime = 1.5 * v_1960
 
     cct_k, duv = _compute_cct_and_duv(cie_x, cie_y)
+    cri_ra: float | None = None
+    cri_r9: float | None = None
     if cct_k is None:
         warnings.append(
             DiagnosticWarning(
                 code="off_planckian_locus",
                 message=(
                     f"Chromaticity (x={cie_x:.4f}, y={cie_y:.4f}, Duv={duv:+.4f}) lies far from "
-                    "the Planckian locus (|Duv| > 0.05); CCT omitted as physically inapplicable."
+                    "the Planckian locus (|Duv| > 0.05); CCT and CRI omitted as physically inapplicable."
                 ),
             )
         )
+    else:
+        cri_ra, cri_r9 = _compute_cri_ra_r9(spd_1nm, cct_k)
 
     vis_mask = (wl >= 380.0) & (wl <= 780.0)
     wl_vis = wl[vis_mask]
@@ -241,6 +368,8 @@ def compute_colorimetry(ir: OpticsIR) -> OpticsIR:
         peak_wavelength_nm=peak_wl,
         centroid_wavelength_nm=centroid_wl,
         dominant_wavelength_nm=dominant_wl,
+        cri_ra=cri_ra,
+        cri_r9=cri_r9,
     )
 
     updated = ir.model_copy(deep=True)
@@ -249,8 +378,8 @@ def compute_colorimetry(ir: OpticsIR) -> OpticsIR:
     updated.provenance.append(
         ProvenanceStep(
             stage="colorimetry",
-            algorithm="cie1931_2deg_planckian",
-            params={"observer": "CIE1931_2deg", "grid_step_nm": 1.0},
+            algorithm="cie1931_2deg_planckian_cri13_3",
+            params={"observer": "CIE1931_2deg", "grid_step_nm": 1.0, "cri": cri_ra is not None},
         )
     )
     return updated

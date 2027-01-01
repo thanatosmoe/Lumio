@@ -24,8 +24,10 @@ from .base import (
 )
 
 _SPC_MAIN_HEADER_SIZE = 512
+_SPC_OLD_HEADER_SIZE = 224
 _SPC_SUBHEADER_SIZE = 32
 _SPC_VERSION_NEW = 0x4B  # 'K' little-endian new format
+_SPC_VERSION_OLD = 0x4D  # 'M' legacy 224-byte format
 
 # ftflgs bit masks
 _TSPREC = 0x01  # 16-bit integer Y values
@@ -66,33 +68,49 @@ class SpcReader:
     priority: int = 80
 
     def sniff(self, path: Path, head: bytes) -> float:
-        if len(head) < _SPC_MAIN_HEADER_SIZE:
+        if len(head) < _SPC_OLD_HEADER_SIZE + _SPC_SUBHEADER_SIZE:
             return 0.0
         fversn = head[1]
-        if fversn != _SPC_VERSION_NEW:
-            return 0.0
-        fnpts, ffirst, flast, fnsub = struct.unpack_from("<IddI", head, 4)
-        if fnpts == 0 and not (head[0] & _TXYXYS):
-            return 0.0
-        if not (math.isfinite(ffirst) and math.isfinite(flast)):
-            return 0.0
-        if fnsub > 1_000_000:
-            return 0.0
-        return 0.95 if path.suffix.lower() == ".spc" else 0.75
+        if fversn == _SPC_VERSION_NEW:
+            if len(head) < _SPC_MAIN_HEADER_SIZE:
+                return 0.0
+            fnpts, ffirst, flast, fnsub = struct.unpack_from("<IddI", head, 4)
+            if fnpts == 0 and not (head[0] & _TXYXYS):
+                return 0.0
+            if not (math.isfinite(ffirst) and math.isfinite(flast)):
+                return 0.0
+            if fnsub > 1_000_000:
+                return 0.0
+            return 0.95 if path.suffix.lower() == ".spc" else 0.75
+        if fversn == _SPC_VERSION_OLD:
+            fnpts_f, ffirst_f, flast_f = struct.unpack_from("<fff", head, 4)
+            if not (math.isfinite(fnpts_f) and math.isfinite(ffirst_f) and math.isfinite(flast_f)):
+                return 0.0
+            if fnpts_f < 1.0 or fnpts_f > 10_000_000.0:
+                return 0.0
+            return 0.90 if path.suffix.lower() == ".spc" else 0.65
+        return 0.0
 
     def read(self, path: Path, *, options: ReadOptions | None = None) -> OpticsIR:
         raw_bytes = read_file_bytes(path)
+        if len(raw_bytes) < _SPC_OLD_HEADER_SIZE + _SPC_SUBHEADER_SIZE:
+            raise MalformedFileError(
+                f"SPC file {path.name} is truncated ({len(raw_bytes)} bytes).",
+            )
+
+        ftflgs, fversn = struct.unpack_from("<BB", raw_bytes, 0)
+        if fversn == _SPC_VERSION_OLD:
+            return self._read_old_format(path, raw_bytes, options)
+        if fversn != _SPC_VERSION_NEW:
+            raise MalformedFileError(
+                f"Unsupported SPC format version byte 0x{fversn:02X} in {path.name} (expected 0x4B or 0x4D).",
+            )
         if len(raw_bytes) < _SPC_MAIN_HEADER_SIZE + _SPC_SUBHEADER_SIZE:
             raise MalformedFileError(
                 f"SPC file {path.name} is truncated ({len(raw_bytes)} bytes; expected >= 544 bytes).",
             )
 
         ftflgs, fversn, fexper, fexp = struct.unpack_from("<BBBb", raw_bytes, 0)
-        if fversn != _SPC_VERSION_NEW:
-            raise MalformedFileError(
-                f"Unsupported SPC format version byte 0x{fversn:02X} in {path.name} (expected 0x4B).",
-                hint="Only Galactic new-format (0x4B) little-endian SPC files are currently supported.",
-            )
 
         fnpts, ffirst, flast, fnsub = struct.unpack_from("<IddI", raw_bytes, 4)
         fxtype, fytype, _fztype, _fpost = struct.unpack_from("<BBBB", raw_bytes, 28)
@@ -261,6 +279,77 @@ class SpcReader:
                         "points": int(npts),
                         "subfiles": int(fnsub),
                     },
+                )
+            ],
+        )
+
+    def _read_old_format(
+        self,
+        path: Path,
+        raw_bytes: bytes,
+        options: ReadOptions | None,
+    ) -> OpticsIR:
+        """Parse legacy Galactic old-format (0x4D, 224-byte header) SPC files."""
+        ftflgs = raw_bytes[0]
+        (fexp,) = struct.unpack_from("<h", raw_bytes, 2)
+        fnpts_f, ffirst, flast = struct.unpack_from("<fff", raw_bytes, 4)
+        fxtype, fytype = struct.unpack_from("<BB", raw_bytes, 16)
+        npts = int(round(fnpts_f))
+        if npts <= 0 or not (math.isfinite(ffirst) and math.isfinite(flast)):
+            raise MalformedFileError(f"Invalid legacy 0x4D SPC header in {path.name}.")
+
+        offset = _SPC_OLD_HEADER_SIZE + _SPC_SUBHEADER_SIZE
+        if fexp == -128 or fexp == 0x80:
+            if offset + npts * 4 > len(raw_bytes):
+                raise MalformedFileError(f"Legacy SPC {path.name} truncated in float32 Y payload.")
+            y_arr = np.frombuffer(raw_bytes, dtype="<f4", count=npts, offset=offset).astype(
+                np.float64
+            )
+        elif ftflgs & _TSPREC:
+            if offset + npts * 2 > len(raw_bytes):
+                raise MalformedFileError(f"Legacy SPC {path.name} truncated in int16 Y payload.")
+            y_arr = np.frombuffer(raw_bytes, dtype="<i2", count=npts, offset=offset).astype(
+                np.float64
+            ) * (2.0 ** (fexp - 16))
+        else:
+            if offset + npts * 4 > len(raw_bytes):
+                raise MalformedFileError(f"Legacy SPC {path.name} truncated in int32 Y payload.")
+            y_arr = np.frombuffer(raw_bytes, dtype="<i4", count=npts, offset=offset).astype(
+                np.float64
+            ) * (2.0 ** (fexp - 32))
+
+        x_arr = np.linspace(float(ffirst), float(flast), npts, dtype=np.float64)
+        if not (np.all(np.isfinite(x_arr)) and np.all(np.isfinite(y_arr))):
+            raise MalformedFileError(f"Legacy SPC {path.name} contains non-finite values.")
+
+        x_label, raw_x_unit = _SPC_X_TYPES.get(fxtype, ("X Axis", None))
+        y_label, raw_y_unit = _SPC_Y_TYPES.get(fytype, ("Intensity", None))
+        x_axis, y_axis, warnings = resolve_axes_with_warnings(
+            x_label=x_label,
+            raw_x_unit=raw_x_unit,
+            original_x_label=raw_x_unit,
+            y_label=y_label,
+            raw_y_unit=raw_y_unit,
+            original_y_label=raw_y_unit,
+            options=options,
+        )
+        series = SignalSeries(
+            x_axis=x_axis,
+            y_axis=y_axis,
+            x=tuple(float(v) for v in x_arr),
+            y=tuple(float(v) for v in y_arr),
+        )
+        return OpticsIR(
+            modality="spectrum_1d",
+            source=compute_source_info(path, self.id, raw_bytes),
+            instrument=InstrumentMetadata(vendor="Galactic (Legacy 0x4D)"),
+            raw=series,
+            warnings=warnings,
+            provenance=[
+                ProvenanceStep(
+                    stage="read",
+                    algorithm=self.id,
+                    params={"fversn": "0x4D", "points": npts},
                 )
             ],
         )
