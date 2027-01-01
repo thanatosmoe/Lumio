@@ -1,0 +1,567 @@
+/* ==========================================================================
+   Lumio Modern Docs Theme (Astral / Mintlify / VitePress-inspired)
+   Clean frosted-glass navigation, generous whitespace, hairline borders,
+   high-contrast typography, full light & dark mode parity.
+   ========================================================================== */
+
+:root,
+[data-md-color-scheme="default"] {
+  --md-primary-fg-color: #ffffff;
+  --md-primary-fg-color--light: #f8fafc;
+  --md-primary-fg-color--dark: #0f172a;
+  --md-primary-bg-color: #0f172a;
+  --md-accent-fg-color: #2563eb;
+  --md-typeset-a-color: #2563eb;
+
+  --lumio-bg: #ffffff;
+  --lumio-surface: #f8fafc;
+  --lumio-card: #ffffff;
+  --lumio-border: #e2e8f0;
+  --lumio-border-hover: #93c5fd;
+  --lumio-text: #0f172a;
+  --lumio-muted: #475569;
+  --lumio-subtle: #64748b;
+  --lumio-brand: #1d4ed8;
+  --lumio-brand-2: #06b6d4;
+  --lumio-header-bg: rgba(255, 255, 255, 0.84);
+  --lumio-shadow: 0 20px 50px -20px rgba(15, 23, 42, 0.16), 0 4px 14px -4px rgba(15, 23, 42, 0.06);
+  --lumio-card-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --lumio-glow: radial-gradient(60% 50% at 50% 0%, rgba(37, 99, 235, 0.12) 0%, rgba(6, 182, 212, 0.06) 45%, transparent 100%);
+}
+
+[data-md-color-scheme="slate"] {
+  --md-default-bg-color: #090d16;
+  --md-default-fg-color: #e2e8f0;
+  --md-primary-fg-color: #090d16;
+  --md-primary-bg-color: #f8fafc;
+  --md-accent-fg-color: #38bdf8;
+  --md-typeset-a-color: #60a5fa;
+  --md-code-bg-color: #111827;
+
+  --lumio-bg: #090d16;
+  --lumio-surface: #0f172a;
+  --lumio-card: #111827;
+  --lumio-border: #1e293b;
+  --lumio-border-hover: #38bdf8;
+  --lumio-text: #f8fafc;
+  --lumio-muted: #94a3b8;
+  --lumio-subtle: #64748b;
+  --lumio-brand: #3b82f6;
+  --lumio-brand-2: #22d3ee;
+  --lumio-header-bg: rgba(9, 13, 22, 0.82);
+  --lumio-shadow: 0 24px 60px -18px rgba(0, 0, 0, 0.65);
+  --lumio-card-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  --lumio-glow: radial-gradient(60% 50% at 50% 0%, rgba(59, 130, 246, 0.22) 0%, rgba(6, 182, 212, 0.10) 45%, transparent 100%);
+}
+
+/* Frosted-glass top header & tabs (replaces chunky Material bar) */
+.md-header {
+  background-color: var(--lumio-header-bg);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--lumio-border);
+  box-shadow: none !important;
+  color: var(--lumio-text);
+}
+
+.md-header__button,
+.md-header__title,
+.md-source {
+  color: var(--lumio-text) !important;
+}
+
+.md-header__button.md-logo img {
+  border-radius: 6px;
+}
+
+.md-header__topic {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.md-tabs {
+  background-color: var(--lumio-header-bg);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--lumio-border);
+  color: var(--lumio-muted);
+}
+
+.md-tabs__link {
+  color: var(--lumio-muted) !important;
+  font-weight: 500;
+  font-size: 0.72rem;
+  opacity: 1 !important;
+  transition: color 0.15s ease;
+}
+
+.md-tabs__link:hover,
+.md-tabs__link--active {
+  color: var(--lumio-brand) !important;
+  font-weight: 600;
+}
+
+.md-search__form {
+  background-color: var(--lumio-surface) !important;
+  border: 1px solid var(--lumio-border);
+  border-radius: 8px;
+  height: 1.85rem;
+}
+
+.md-search__input {
+  color: var(--lumio-text) !important;
+  font-size: 0.75rem;
+}
+
+.md-search__input::placeholder,
+.md-search__icon {
+  color: var(--lumio-subtle) !important;
+}
+
+/* Refined sidebar & TOC */
+.md-nav__link {
+  border-radius: 6px;
+  padding: 0.28rem 0.5rem;
+  margin-top: 0.1rem;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.md-nav__link--active {
+  font-weight: 600;
+  color: var(--lumio-brand) !important;
+  background: rgba(37, 99, 235, 0.08);
+}
+
+/* Typography & inner content polish */
+.md-typeset {
+  font-size: 0.82rem;
+  line-height: 1.7;
+  color: var(--lumio-text);
+}
+
+.md-typeset h1 {
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--lumio-text);
+}
+
+.md-typeset h2 {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  border-bottom: 1px solid var(--lumio-border);
+  padding-bottom: 0.35rem;
+}
+
+.md-typeset pre > code {
+  border-radius: 10px;
+  border: 1px solid var(--lumio-border);
+  font-size: 0.76rem;
+}
+
+.md-typeset code:not(pre code) {
+  border-radius: 5px;
+  padding: 0.12em 0.4em;
+  font-size: 0.84em;
+  border: 1px solid var(--lumio-border);
+  background: var(--lumio-surface);
+}
+
+.md-typeset table:not([class]) {
+  border-radius: 10px;
+  border: 1px solid var(--lumio-border);
+  box-shadow: none;
+  overflow: hidden;
+  font-size: 0.76rem;
+}
+
+.md-typeset table:not([class]) th {
+  background: var(--lumio-surface);
+  color: var(--lumio-muted);
+  font-weight: 600;
+  border-bottom: 1px solid var(--lumio-border);
+}
+
+.md-typeset table:not([class]) td code,
+.md-typeset table:not([class]) th code {
+  white-space: nowrap;
+}
+
+.md-typeset table:not([class]) tr:hover td {
+  background: var(--lumio-surface);
+}
+
+.md-typeset .admonition,
+.md-typeset details {
+  border-radius: 10px;
+  box-shadow: none;
+  border: 1px solid var(--lumio-border);
+}
+
+/* ==========================================================================
+   Full-Width Modern Landing Page (Home)
+   ========================================================================== */
+
+.lumio-home {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0.5rem 0 3rem;
+}
+
+.lumio-hero {
+  position: relative;
+  text-align: center;
+  padding: 1.75rem 1.25rem 1.5rem;
+  border-radius: 20px;
+  background: var(--lumio-glow);
+}
+
+.lumio-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.25rem 0.85rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--lumio-brand);
+  background: rgba(37, 99, 235, 0.08);
+  border: 1px solid rgba(37, 99, 235, 0.2);
+  margin-bottom: 1rem;
+}
+
+.lumio-badge-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--lumio-brand-2);
+  box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.22);
+}
+
+.lumio-hero-title {
+  font-size: clamp(1.9rem, 3.6vw, 2.75rem) !important;
+  font-weight: 800 !important;
+  line-height: 1.14 !important;
+  letter-spacing: -0.035em !important;
+  margin: 0 auto 0.85rem !important;
+  max-width: 860px;
+  color: var(--lumio-text) !important;
+  border: none !important;
+}
+
+.lumio-gradient-text {
+  background: linear-gradient(120deg, #1d4ed8 0%, #4f46e5 48%, #06b6d4 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.lumio-hero-sub {
+  font-size: 0.9rem;
+  line-height: 1.62;
+  color: var(--lumio-muted);
+  max-width: 660px;
+  margin: 0 auto 1.35rem;
+}
+
+.lumio-cta-row {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
+.lumio-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.62rem 1.35rem;
+  border-radius: 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-decoration: none !important;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+}
+
+.lumio-btn:hover {
+  transform: translateY(-1px);
+}
+
+.lumio-btn-primary {
+  background: linear-gradient(135deg, #1d4ed8, #2563eb);
+  color: #ffffff !important;
+  box-shadow: 0 8px 20px -8px rgba(37, 99, 235, 0.55);
+}
+
+.lumio-btn-secondary {
+  background: var(--lumio-card);
+  color: var(--lumio-text) !important;
+  border: 1px solid var(--lumio-border);
+}
+
+.lumio-btn-secondary:hover {
+  border-color: var(--lumio-border-hover);
+}
+
+.lumio-install-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.48rem 1rem;
+  border-radius: 10px;
+  background: var(--lumio-surface);
+  border: 1px solid var(--lumio-border);
+  font-family: var(--md-code-font-family);
+  font-size: 0.74rem;
+  color: var(--lumio-muted);
+}
+
+.lumio-install-pill span.prompt {
+  color: var(--lumio-brand-2);
+  font-weight: 700;
+}
+
+.lumio-install-pill code {
+  border: none !important;
+  background: transparent !important;
+  padding: 0 !important;
+  color: var(--lumio-text);
+}
+
+/* Browser Window Frame for WebUI Showcase */
+.lumio-window {
+  margin: 1.6rem auto 0;
+  border-radius: 14px;
+  border: 1px solid var(--lumio-border);
+  background: var(--lumio-card);
+  box-shadow: var(--lumio-shadow);
+  overflow: hidden;
+}
+
+.lumio-window-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.6rem 1rem;
+  background: var(--lumio-surface);
+  border-bottom: 1px solid var(--lumio-border);
+}
+
+.lumio-window-dots {
+  display: flex;
+  gap: 6px;
+}
+
+.lumio-window-dots i {
+  display: block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.lumio-window-url {
+  font-family: var(--md-code-font-family);
+  font-size: 0.68rem;
+  color: var(--lumio-subtle);
+  background: var(--lumio-card);
+  border: 1px solid var(--lumio-border);
+  padding: 0.16rem 0.9rem;
+  border-radius: 6px;
+}
+
+.lumio-window img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* Section Headers */
+.lumio-section {
+  margin-top: 3.5rem;
+}
+
+.lumio-section-head {
+  text-align: center;
+  max-width: 660px;
+  margin: 0 auto 2rem;
+}
+
+.lumio-section-eyebrow {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--lumio-brand);
+  margin-bottom: 0.4rem;
+}
+
+.lumio-section-head h2 {
+  font-size: 1.55rem !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.025em !important;
+  border: none !important;
+  margin: 0 0 0.5rem !important;
+  padding: 0 !important;
+}
+
+.lumio-section-head p {
+  color: var(--lumio-muted);
+  font-size: 0.85rem;
+  margin: 0;
+}
+
+/* Bento Feature Grid */
+.lumio-bento {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+@media (max-width: 900px) {
+  .lumio-bento {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .lumio-bento {
+    grid-template-columns: 1fr;
+  }
+}
+
+.lumio-card {
+  background: var(--lumio-card);
+  border: 1px solid var(--lumio-border);
+  border-radius: 14px;
+  padding: 1.25rem 1.35rem;
+  box-shadow: var(--lumio-card-shadow);
+  transition: border-color 0.16s ease, transform 0.16s ease;
+}
+
+.lumio-card:hover {
+  border-color: var(--lumio-border-hover);
+  transform: translateY(-2px);
+}
+
+.lumio-card-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: rgba(37, 99, 235, 0.09);
+  color: var(--lumio-brand);
+  font-size: 1rem;
+  font-weight: 700;
+  margin-bottom: 0.75rem;
+}
+
+.lumio-card h3 {
+  font-size: 0.9rem !important;
+  font-weight: 700 !important;
+  margin: 0 0 0.4rem !important;
+  color: var(--lumio-text) !important;
+}
+
+.lumio-card p {
+  font-size: 0.76rem;
+  line-height: 1.6;
+  color: var(--lumio-muted);
+  margin: 0;
+}
+
+/* Format Pills Strip */
+.lumio-formats-strip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.55rem;
+  margin-top: 1.2rem;
+}
+
+.lumio-format-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.78rem;
+  border-radius: 8px;
+  background: var(--lumio-surface);
+  border: 1px solid var(--lumio-border);
+  font-size: 0.72rem;
+  color: var(--lumio-text);
+}
+
+.lumio-format-pill code {
+  font-weight: 700;
+  color: var(--lumio-brand);
+  border: none !important;
+  background: transparent !important;
+  padding: 0 !important;
+}
+
+/* Dual-column Pipeline Showcase */
+.lumio-split {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 1.25rem;
+  align-items: stretch;
+}
+
+@media (max-width: 860px) {
+  .lumio-split {
+    grid-template-columns: 1fr;
+  }
+}
+
+.lumio-metric-panel {
+  background: var(--lumio-surface);
+  border: 1px solid var(--lumio-border);
+  border-radius: 14px;
+  padding: 1.25rem 1.35rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.85rem;
+}
+
+.lumio-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.65rem;
+}
+
+.lumio-stat {
+  background: var(--lumio-card);
+  border: 1px solid var(--lumio-border);
+  border-radius: 10px;
+  padding: 0.75rem 0.85rem;
+}
+
+.lumio-stat-k {
+  font-size: 0.66rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--lumio-subtle);
+  font-weight: 600;
+}
+
+.lumio-stat-v {
+  font-family: var(--md-code-font-family);
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--lumio-text);
+  margin-top: 0.2rem;
+}
+
+/* Clean footer */
+.md-footer {
+  background: var(--lumio-surface);
+  border-top: 1px solid var(--lumio-border);
+  color: var(--lumio-muted);
+}
+
+.md-footer-meta {
+  background: var(--lumio-surface);
+}
