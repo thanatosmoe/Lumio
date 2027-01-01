@@ -47,12 +47,13 @@ mcp = ["mcp>=1.0"]
 imaging = ["pillow>=10.0", "tifffile>=2024.1"]
 dev = ["ruff>=0.6"]
 test = ["pytest>=8.0", "httpx>=0.27"]
+docs = ["mkdocs>=1.6", "mkdocs-material>=9.5"]
 
 [project.urls]
 Homepage = "https://github.com/thanatosmoe/Lumio"
 Repository = "https://github.com/thanatosmoe/Lumio"
 Issues = "https://github.com/thanatosmoe/Lumio/issues"
-Documentation = "https://github.com/thanatosmoe/Lumio#readme"
+Documentation = "https://thanatosmoe.github.io/Lumio/"
 
 [project.scripts]
 lumio = "lumio.cli.main:app"

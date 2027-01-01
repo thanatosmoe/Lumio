@@ -19,6 +19,7 @@
 </p>
 
 <p>
+  <a href="https://thanatosmoe.github.io/Lumio/"><strong>📖 Documentation</strong></a> ·
   <a href="#why-lumio">Why Lumio</a> ·
   <a href="#supported-formats--physics">Formats &amp; Physics</a> ·
   <a href="#installation">Installation</a> ·

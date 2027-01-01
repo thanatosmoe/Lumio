@@ -19,6 +19,7 @@
 </p>
 
 <p>
+  <a href="https://thanatosmoe.github.io/Lumio/"><strong>📖 在线文档</strong></a> ·
   <a href="#为什么选择-lumio">设计理念</a> ·
   <a href="#支持的格式与物理算法">格式与算法</a> ·
   <a href="#安装">安装</a> ·

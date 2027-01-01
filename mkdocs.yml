@@ -1,0 +1,78 @@
+site_name: Lumio
+site_description: Local-first, open-source parsing and deterministic physics analysis for optoelectronic & spectroscopic measurement data.
+site_url: https://thanatosmoe.github.io/Lumio/
+repo_url: https://github.com/thanatosmoe/Lumio
+repo_name: thanatosmoe/Lumio
+copyright: Copyright &copy; 2026 Lumio Contributors — Apache-2.0 License
+
+exclude_docs: |
+  architecture.md
+
+theme:
+  name: material
+  logo: assets/icon.png
+  favicon: assets/icon.png
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: cyan
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: cyan
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - navigation.instant
+    - content.code.copy
+    - search.suggest
+    - search.highlight
+    - toc.follow
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.arithmatex:
+      generic: true
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.tabbed:
+      alternate_style: true
+
+extra_javascript:
+  - https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js
+
+nav:
+  - Home: index.md
+  - Getting Started:
+      - Installation & Quickstart: getting-started/quickstart.md
+      - Local Offline WebUI: getting-started/webui.md
+      - MCP Server Setup: getting-started/mcp.md
+  - User Guide:
+      - Instrument Formats: guide/formats.md
+      - Physics & Algorithms: guide/physics.md
+      - Batch Comparison: guide/comparison.md
+      - CLI Reference: guide/cli.md
+      - Python SDK Reference: guide/sdk.md
+  - Developers:
+      - Adding a Reader Plugin: reader-guide.md
