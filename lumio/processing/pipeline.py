@@ -1,0 +1,106 @@
+"""Composable deterministic processing pipeline for OpticsIR."""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from ..schema import OpticsIR
+from .baseline import apply_baseline_airpls, apply_baseline_als, apply_baseline_polynomial
+from .colorimetry import compute_colorimetry
+from .peaks import PeakModel, detect_and_fit_peaks
+from .semiconductor import TaucTransition, compute_tauc_bandgap
+from .smooth import apply_smooth_gaussian, apply_smooth_savgol
+from .units import convert_x_axis, convert_y_axis
+
+BaselineMethod = Literal["none", "als", "airpls", "poly"]
+SmoothMethod = Literal["none", "savgol", "gaussian"]
+
+
+class PipelineConfig(BaseModel):
+    """Declarative configuration for running a deterministic Lumio processing pipeline."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    target_x_unit: str | None = None
+    target_y_unit: str | None = None
+
+    baseline: BaselineMethod = "none"
+    baseline_lam: float = Field(default=1e5, gt=0.0)
+    baseline_p: float = Field(default=0.01, gt=0.0, lt=1.0)
+    baseline_degree: int = Field(default=3, ge=0, le=10)
+
+    smooth: SmoothMethod = "none"
+    smooth_window: int = Field(default=11, ge=3)
+    smooth_polyorder: int = Field(default=3, ge=0)
+    smooth_sigma: float = Field(default=2.0, gt=0.0)
+
+    find_peaks: bool = False
+    peak_model: PeakModel = "gaussian"
+    peak_prominence: float | None = Field(default=None, gt=0.0)
+    peak_distance: int | None = Field(default=None, ge=1)
+    max_peaks: int = Field(default=20, ge=1, le=200)
+
+    colorimetry: bool = False
+
+    bandgap: TaucTransition | None = None
+    bandgap_thickness_cm: float | None = Field(default=None, gt=0.0)
+    bandgap_window_ev: tuple[float, float] | None = None
+
+
+def run_pipeline(ir: OpticsIR, config: PipelineConfig) -> OpticsIR:
+    """Execute configured processing stages in deterministic order without mutating ``ir``."""
+    current = ir.model_copy(deep=True)
+
+    if config.target_x_unit:
+        current = convert_x_axis(current, config.target_x_unit)
+
+    if config.target_y_unit:
+        current = convert_y_axis(current, config.target_y_unit)
+
+    if config.baseline == "als":
+        current = apply_baseline_als(current, lam=config.baseline_lam, p=config.baseline_p)
+    elif config.baseline == "airpls":
+        current = apply_baseline_airpls(current, lam=config.baseline_lam)
+    elif config.baseline == "poly":
+        current = apply_baseline_polynomial(current, degree=config.baseline_degree)
+
+    if config.smooth == "savgol":
+        current = apply_smooth_savgol(
+            current,
+            window_length=config.smooth_window,
+            polyorder=config.smooth_polyorder,
+        )
+    elif config.smooth == "gaussian":
+        current = apply_smooth_gaussian(current, sigma=config.smooth_sigma)
+
+    if config.find_peaks:
+        current = detect_and_fit_peaks(
+            current,
+            model=config.peak_model,
+            prominence=config.peak_prominence,
+            distance=config.peak_distance,
+            max_peaks=config.max_peaks,
+        )
+
+    if config.colorimetry:
+        current = compute_colorimetry(current)
+
+    if config.bandgap is not None:
+        current = compute_tauc_bandgap(
+            current,
+            transition=config.bandgap,
+            thickness_cm=config.bandgap_thickness_cm,
+            fit_window_ev=config.bandgap_window_ev,
+        )
+
+    return current
+
+
+__all__ = [
+    "BaselineMethod",
+    "PipelineConfig",
+    "SmoothMethod",
+    "run_pipeline",
+]

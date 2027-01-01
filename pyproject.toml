@@ -1,0 +1,76 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "lumio"
+version = "0.1.0"
+description = "Local-first, open-source parsing and deterministic analysis infrastructure for optoelectronic and spectroscopic measurement data."
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.11"
+authors = [{ name = "Lumio Contributors" }]
+keywords = [
+    "spectroscopy",
+    "optoelectronics",
+    "photonics",
+    "optics",
+    "jcamp",
+    "spc",
+    "ocean-optics",
+    "colorimetry",
+    "tauc",
+    "raman",
+    "uv-vis",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Physics",
+]
+dependencies = [
+    "numpy>=1.26",
+    "scipy>=1.12",
+    "pydantic>=2.6",
+    "typer>=0.12",
+]
+
+[project.optional-dependencies]
+plot = ["matplotlib>=3.8"]
+webui = ["fastapi>=0.111", "uvicorn>=0.30", "python-multipart>=0.0.9"]
+mcp = ["mcp>=1.0"]
+imaging = ["pillow>=10.0", "tifffile>=2024.1"]
+dev = ["ruff>=0.6"]
+test = ["pytest>=8.0"]
+
+[project.urls]
+Homepage = "https://github.com/thanatosmoe/Lumio"
+Repository = "https://github.com/thanatosmoe/Lumio"
+Issues = "https://github.com/thanatosmoe/Lumio/issues"
+Documentation = "https://github.com/thanatosmoe/Lumio#readme"
+
+[project.scripts]
+lumio = "lumio.cli.main:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["lumio"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["lumio"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
