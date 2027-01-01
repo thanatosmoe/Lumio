@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Lumio — Local Optical &amp; Spectroscopic Workbench</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #1d4ed8;
+      --primary-hover: #1e40af;
+      --accent: #06b6d4;
+      --danger: #dc2626;
+      --warn-bg: #fffbeb;
+      --warn-border: #fde68a;
+      --warn-text: #92400e;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 18px;
+      letter-spacing: -0.02em;
+    }
+    .pill {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #eff6ff;
+      color: var(--primary);
+      border: 1px solid #bfdbfe;
+    }
+    .samples-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .sample-btn {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 12px;
+      cursor: pointer;
+      color: var(--text);
+      font-family: var(--mono);
+    }
+    .sample-btn:hover, .sample-btn.active {
+      border-color: var(--primary);
+      color: var(--primary);
+      background: #eff6ff;
+    }
+    main {
+      display: grid;
+      grid-template-columns: 330px 1fr;
+      flex: 1;
+      min-height: 0;
+    }
+    @media (max-width: 900px) {
+      main { grid-template-columns: 1fr; }
+    }
+    aside {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      overflow-y: auto;
+    }
+    .dropzone {
+      border: 2px dashed #cbd5e1;
+      border-radius: 10px;
+      padding: 18px 12px;
+      text-align: center;
+      cursor: pointer;
+      background: #f8fafc;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .dropzone.dragover {
+      border-color: var(--primary);
+      background: #eff6ff;
+    }
+    .dropzone strong { display: block; font-size: 13px; margin-bottom: 4px; }
+    .dropzone span { font-size: 11px; color: var(--muted); }
+    .section-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      font-weight: 700;
+      margin: 0 0 8px 0;
+    }
+    .control-group {
+      border-top: 1px solid var(--border);
+      padding-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    label.field {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12.5px;
+      gap: 8px;
+    }
+    label.field select, label.field input[type="number"], label.field input[type="text"] {
+      width: 145px;
+      padding: 5px 8px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 12px;
+      background: var(--surface);
+      color: var(--text);
+    }
+    label.check {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+    .btn-primary {
+      background: var(--primary);
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      width: 100%;
+    }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .workspace {
+      padding: 18px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .card-header h2 { margin: 0; font-size: 14px; }
+    .toolbar {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .btn-outline {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 12px;
+      cursor: pointer;
+      color: var(--text);
+    }
+    .btn-outline:hover { border-color: var(--primary); color: var(--primary); }
+    .plot-container {
+      position: relative;
+      width: 100%;
+      height: 360px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #ffffff;
+      overflow: hidden;
+    }
+    canvas#spectrumCanvas { width: 100%; height: 100%; display: block; cursor: crosshair; }
+    #svgBeamView { width: 100%; height: 100%; display: none; overflow: auto; text-align: center; }
+    #svgBeamView svg { max-width: 100%; max-height: 100%; height: auto; }
+    .readout {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px;
+    }
+    .metric-box {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      background: var(--bg);
+    }
+    .metric-box .k { font-size: 11px; color: var(--muted); }
+    .metric-box .v { font-size: 16px; font-weight: 700; margin-top: 2px; font-family: var(--mono); }
+    .tabs {
+      display: flex;
+      gap: 6px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 10px;
+    }
+    .tab-btn {
+      background: none;
+      border: none;
+      border-bottom: 2px solid transparent;
+      padding: 6px 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      color: var(--primary);
+      border-bottom-color: var(--primary);
+    }
+    pre.code-pane {
+      margin: 0;
+      padding: 12px;
+      background: #0f172a;
+      color: #e2e8f0;
+      border-radius: 8px;
+      font-family: var(--mono);
+      font-size: 12px;
+      overflow: auto;
+      max-height: 300px;
+      white-space: pre-wrap;
+    }
+    table.data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+    table.data-table th, table.data-table td {
+      padding: 7px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: right;
+    }
+    table.data-table th:first-child, table.data-table td:first-child { text-align: left; }
+    table.data-table th { color: var(--muted); font-weight: 600; background: var(--bg); }
+    .alert {
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      display: none;
+    }
+    .alert.error { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; display: block; }
+    .alert.warn { background: var(--warn-bg); border: 1px solid var(--warn-border); color: var(--warn-text); display: block; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg width="26" height="26" viewBox="0 0 64 64" aria-hidden="true">
+        <polygon points="32,4 58,48 32,60 6,48" fill="#1d4ed8"/>
+        <polygon points="32,4 58,48 32,34" fill="#06b6d4"/>
+        <line x1="6" y1="45" x2="54" y2="23" stroke="#ffffff" stroke-width="4"/>
+      </svg>
+      <span>Lumio</span>
+      <span class="pill" id="versionPill">Local Offline WebUI</span>
+    </div>
+    <div class="samples-bar" id="samplesBar">
+      <span>Samples:</span>
+    </div>
+  </header>
+
+  <main>
+    <aside>
+      <div class="dropzone" id="dropzone">
+        <strong>Drop raw instrument file here</strong>
+        <span>.txt (Ocean) · .jdx/.dx (JCAMP) · .spc · .wdf · .spa · .csv · .png/.tiff</span>
+        <input type="file" id="fileInput" hidden />
+      </div>
+
+      <div id="activeFileLabel" class="readout">No file selected</div>
+
+      <div class="control-group">
+        <p class="section-title">Ingestion &amp; Units</p>
+        <label class="field">Reader
+          <select id="readerSelect"><option value="auto">Auto Sniff</option></select>
+        </label>
+        <label class="field">Target X Unit
+          <select id="targetXUnit">
+            <option value="">Keep Original</option>
+            <option value="nm">nm (Wavelength)</option>
+            <option value="eV">eV (Energy)</option>
+            <option value="cm-1">cm-1 (Wavenumber)</option>
+            <option value="um">um (Microns)</option>
+            <option value="THz">THz (Frequency)</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="control-group">
+        <p class="section-title">Deterministic Pipeline</p>
+        <label class="field">Baseline
+          <select id="baselineSelect">
+            <option value="none">None</option>
+            <option value="als">ALS (Sparse)</option>
+            <option value="airpls">AirPLS</option>
+            <option value="poly">Polynomial</option>
+          </select>
+        </label>
+        <label class="field">Smooth
+          <select id="smoothSelect">
+            <option value="none">None</option>
+            <option value="savgol">Savitzky-Golay</option>
+            <option value="gaussian">Gaussian</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" id="peaksCheck" checked /> Detect &amp; Fit Peaks</label>
+        <label class="field">Peak Model
+          <select id="peakModelSelect">
+            <option value="gaussian">Gaussian</option>
+            <option value="lorentzian">Lorentzian</option>
+            <option value="voigt">Voigt</option>
+            <option value="none">Apex Only</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" id="cieCheck" /> CIE 1931 Colorimetry &amp; CCT</label>
+        <label class="field">Tauc Bandgap
+          <select id="bandgapSelect">
+            <option value="none">Disabled</option>
+            <option value="direct_allowed">Direct Allowed</option>
+            <option value="indirect_allowed">Indirect Allowed</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" id="beamCheck" /> 2D Gaussian Beam Fit</label>
+      </div>
+
+      <button class="btn-primary" id="runBtn" type="button">Run Analysis</button>
+
+      <div class="control-group" id="metaPanel" style="display:none">
+        <p class="section-title">Instrument Metadata</p>
+        <div id="metaList" class="readout" style="line-height:1.6"></div>
+      </div>
+    </aside>
+
+    <section class="workspace">
+      <div id="errorBox" class="alert"></div>
+      <div id="warnBox" class="alert"></div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 id="plotTitle">Interactive Optical Viewer</h2>
+          <div class="toolbar">
+            <span class="readout" id="cursorReadout">Hover plot to inspect</span>
+            <button class="btn-outline" id="resetZoomBtn" type="button">Reset Zoom</button>
+            <button class="btn-outline" data-export="markdown" type="button">Export .md</button>
+            <button class="btn-outline" data-export="json" type="button">Export .json</button>
+            <button class="btn-outline" data-export="latex" type="button">Export .tex</button>
+            <button class="btn-outline" data-export="svg" type="button">Export .svg</button>
+          </div>
+        </div>
+        <div class="plot-container">
+          <canvas id="spectrumCanvas"></canvas>
+          <div id="svgBeamView"></div>
+        </div>
+      </div>
+
+      <div class="metrics-grid" id="metricsGrid"></div>
+
+      <div class="card">
+        <div class="tabs">
+          <button class="tab-btn active" data-tab="peaks" type="button">Peaks &amp; Summary</button>
+          <button class="tab-btn" data-tab="markdown" type="button">Markdown</button>
+          <button class="tab-btn" data-tab="latex" type="button">LaTeX</button>
+          <button class="tab-btn" data-tab="json" type="button">OpticsIR JSON</button>
+        </div>
+        <div id="tabContent"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const state = {
+      uploadedFile: null,
+      sampleName: null,
+      lastResponse: null,
+      activeTab: 'peaks',
+      viewX: null, // [min, max] for interactive zoom
+    };
+
+    const canvas = document.getElementById('spectrumCanvas');
+    const ctx = canvas.getContext('2d');
+
+    async function init() {
+      const [hRes, rRes, sRes] = await Promise.all([
+        fetch('/api/health'),
+        fetch('/api/readers'),
+        fetch('/api/samples'),
+      ]);
+      const health = await hRes.json();
+      document.getElementById('versionPill').textContent = `v${health.version} · Local Offline`;
+
+      const readers = await rRes.json();
+      const sel = document.getElementById('readerSelect');
+      readers.forEach(r => {
+        const opt = document.createElement('option');
+        opt.value = r.id;
+        opt.textContent = `${r.id} (${r.extensions.join(', ')})`;
+        sel.appendChild(opt);
+      });
+
+      const samples = await sRes.json();
+      const bar = document.getElementById('samplesBar');
+      samples.forEach(s => {
+        const btn = document.createElement('button');
+        btn.className = 'sample-btn';
+        btn.textContent = s.name;
+        btn.onclick = () => selectSample(s.name, btn);
+        bar.appendChild(btn);
+      });
+
+      if (samples.length > 0) {
+        const ledBtn = Array.from(bar.querySelectorAll('.sample-btn')).find(b => b.textContent.includes('led')) || bar.querySelector('.sample-btn');
+        if (ledBtn) ledBtn.click();
+      }
+    }
+
+    function selectSample(name, btnEl) {
+      state.uploadedFile = null;
+      state.sampleName = name;
+      document.querySelectorAll('.sample-btn').forEach(b => b.classList.remove('active'));
+      if (btnEl) btnEl.classList.add('active');
+      document.getElementById('activeFileLabel').textContent = `Sample: ${name}`;
+      // Auto-configure smart defaults per built-in sample
+      document.getElementById('cieCheck').checked = name.includes('led');
+      document.getElementById('bandgapSelect').value = name.includes('bandgap') ? 'direct_allowed' : 'none';
+      document.getElementById('baselineSelect').value = name.includes('raman') ? 'als' : 'none';
+      document.getElementById('peaksCheck').checked = !name.includes('bandgap') && !name.endsWith('.png') && !name.endsWith('.tiff');
+      document.getElementById('beamCheck').checked = name.endsWith('.png') || name.endsWith('.tiff');
+      runAnalysis();
+    }
+
+    const dropzone = document.getElementById('dropzone');
+    const fileInput = document.getElementById('fileInput');
+    dropzone.onclick = () => fileInput.click();
+    dropzone.ondragover = e => { e.preventDefault(); dropzone.classList.add('dragover'); };
+    dropzone.ondragleave = () => dropzone.classList.remove('dragover');
+    dropzone.ondrop = e => {
+      e.preventDefault();
+      dropzone.classList.remove('dragover');
+      if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+    };
+    fileInput.onchange = () => { if (fileInput.files.length) handleFile(fileInput.files[0]); };
+
+    function handleFile(file) {
+      state.uploadedFile = file;
+      state.sampleName = null;
+      document.querySelectorAll('.sample-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('activeFileLabel').textContent = `Uploaded: ${file.name} (${file.size.toLocaleString()} B)`;
+      const isImg = /\.(png|tif|tiff|bmp)$/i.test(file.name);
+      document.getElementById('beamCheck').checked = isImg;
+      if (isImg) {
+        document.getElementById('peaksCheck').checked = false;
+        document.getElementById('cieCheck').checked = false;
+        document.getElementById('bandgapSelect').value = 'none';
+      }
+      runAnalysis();
+    }
+
+    async function runAnalysis() {
+      if (!state.uploadedFile && !state.sampleName) return;
+      const errBox = document.getElementById('errorBox');
+      const warnBox = document.getElementById('warnBox');
+      errBox.className = 'alert';
+      warnBox.className = 'alert';
+
+      const fd = new FormData();
+      if (state.uploadedFile) fd.append('file', state.uploadedFile);
+      else fd.append('sample_name', state.sampleName);
+
+      fd.append('reader', document.getElementById('readerSelect').value);
+      fd.append('target_x_unit', document.getElementById('targetXUnit').value);
+      fd.append('baseline', document.getElementById('baselineSelect').value);
+      fd.append('smooth', document.getElementById('smoothSelect').value);
+      fd.append('find_peaks', document.getElementById('peaksCheck').checked ? 'true' : 'false');
+      fd.append('peak_model', document.getElementById('peakModelSelect').value);
+      fd.append('colorimetry', document.getElementById('cieCheck').checked ? 'true' : 'false');
+      fd.append('bandgap', document.getElementById('bandgapSelect').value);
+      fd.append('fit_beam', document.getElementById('beamCheck').checked ? 'true' : 'false');
+
+      const res = await fetch('/api/analyze', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (!res.ok) {
+        const msg = data.error ? `[${data.error.code}] ${data.error.message} ${data.error.hint || ''}` : (data.detail || 'Analysis failed');
+        errBox.textContent = msg;
+        errBox.className = 'alert error';
+        return;
+      }
+
+      state.lastResponse = data;
+      state.viewX = null;
+      renderAll(data);
+    }
+
+    function renderAll(data) {
+      const s = data.summary;
+      document.getElementById('plotTitle').textContent = `${s.source.file_name} (${s.source.reader})`;
+
+      const warnBox = document.getElementById('warnBox');
+      if (s.warnings && s.warnings.length > 0) {
+        warnBox.textContent = s.warnings.map(w => `[${w.code}] ${w.message}`).join(' · ');
+        warnBox.className = 'alert warn';
+      }
+
+      // Metadata panel
+      const mp = document.getElementById('metaPanel');
+      const ml = document.getElementById('metaList');
+      mp.style.display = 'block';
+      const rows = [
+        `Reader: ${s.source.reader}`,
+        `Modality: ${s.modality}`,
+        `SHA-256: ${s.source.sha256.slice(0, 12)}...`,
+      ];
+      if (s.instrument.vendor) rows.push(`Vendor: ${s.instrument.vendor}`);
+      if (s.instrument.model) rows.push(`Model: ${s.instrument.model}`);
+      if (s.instrument.integration_time_ms) rows.push(`Integration: ${s.instrument.integration_time_ms} ms`);
+      ml.innerHTML = rows.map(r => `<div>${escapeHtml(r)}</div>`).join('');
+
+      // Metrics cards
+      const mg = document.getElementById('metricsGrid');
+      const cards = [];
+      if (s.raw) {
+        cards.push({ k: 'Data Points', v: s.raw.point_count });
+        cards.push({ k: `X Range (${s.raw.x_axis.unit})`, v: `${s.raw.x_min.toFixed(1)}–${s.raw.x_max.toFixed(1)}` });
+      }
+      if (s.beam_image) {
+        cards.push({ k: 'Frame Size', v: `${s.beam_image.width}×${s.beam_image.height}` });
+      }
+      if (s.peaks && s.peaks.length) {
+        cards.push({ k: 'Fitted Peaks', v: `${s.peaks.length} (max ${s.peaks[0].center.toFixed(1)})` });
+      }
+      if (s.colorimetry) {
+        const c = s.colorimetry;
+        cards.push({ k: 'CIE 1931 (x, y)', v: `(${c.cie_x.toFixed(4)}, ${c.cie_y.toFixed(4)})` });
+        cards.push({ k: 'CCT / Duv', v: c.cct_k ? `${c.cct_k.toFixed(0)} K (${c.duv >= 0 ? '+' : ''}${c.duv.toFixed(4)})` : 'Off-locus' });
+      }
+      if (s.bandgap) {
+        cards.push({ k: `Tauc Eg (${s.bandgap.transition})`, v: `${s.bandgap.eg_ev.toFixed(3)} eV (R²=${s.bandgap.r_squared.toFixed(4)})` });
+      }
+      if (s.beam) {
+        cards.push({ k: `1/e² Diameter (${s.beam.unit})`, v: `${s.beam.width_1e2_major.toFixed(2)} × ${s.beam.width_1e2_minor.toFixed(2)}` });
+        cards.push({ k: 'Ellipticity / R²', v: `${s.beam.ellipticity.toFixed(3)} / ${s.beam.r_squared.toFixed(4)}` });
+      }
+      mg.innerHTML = cards.map(c => `<div class="metric-box"><div class="k">${escapeHtml(c.k)}</div><div class="v">${escapeHtml(String(c.v))}</div></div>`).join('');
+
+      // Plot view
+      const beamDiv = document.getElementById('svgBeamView');
+      if (data.plot.modality === 'beam_image_2d') {
+        canvas.style.display = 'none';
+        beamDiv.style.display = 'block';
+        beamDiv.innerHTML = data.exports.svg;
+      } else {
+        beamDiv.style.display = 'none';
+        canvas.style.display = 'block';
+        drawSpectrum();
+      }
+      renderTab();
+    }
+
+    function drawSpectrum(hoverClientX = null) {
+      if (!state.lastResponse || state.lastResponse.plot.modality === 'beam_image_2d') return;
+      const p = state.lastResponse.plot;
+      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.max(100, Math.round(rect.width * dpr));
+      canvas.height = Math.max(100, Math.round(rect.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const W = rect.width, H = rect.height;
+      const ml = 62, mr = 20, mt = 18, mb = 40;
+      const pw = W - ml - mr, ph = H - mt - mb;
+
+      const xs = p.proc_x, ys = p.proc_y;
+      const xFullMin = Math.min(...xs), xFullMax = Math.max(...xs);
+      const [xMin, xMax] = state.viewX || [xFullMin, xFullMax];
+
+      let yMin = Infinity, yMax = -Infinity;
+      const scanRange = (ax, ay) => {
+        for (let i = 0; i < ax.length; i++) {
+          if (ax[i] >= xMin && ax[i] <= xMax) {
+            if (ay[i] < yMin) yMin = ay[i];
+            if (ay[i] > yMax) yMax = ay[i];
+          }
+        }
+      };
+      scanRange(xs, ys);
+      if (p.has_processed && p.raw_x.length) scanRange(p.raw_x, p.raw_y);
+      if (p.baseline.length) scanRange(xs, p.baseline);
+      if (!isFinite(yMin) || yMax <= yMin) { yMin = 0; yMax = 1; }
+      const yPad = (yMax - yMin) * 0.08;
+      yMin -= yPad * 0.4;
+      yMax += yPad;
+
+      const mx = v => ml + ((v - xMin) / Math.max(xMax - xMin, 1e-12)) * pw;
+      const my = v => mt + ph - ((v - yMin) / Math.max(yMax - yMin, 1e-12)) * ph;
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, W, H);
+
+      // Grid
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1;
+      ctx.fillStyle = '#475569';
+      ctx.font = '11px -apple-system, sans-serif';
+      for (let i = 0; i <= 5; i++) {
+        const xv = xMin + (i / 5) * (xMax - xMin);
+        const px = mx(xv);
+        ctx.beginPath(); ctx.moveTo(px, mt); ctx.lineTo(px, mt + ph); ctx.stroke();
+        ctx.textAlign = 'center';
+        ctx.fillText(xv.toFixed(1), px, mt + ph + 16);
+
+        const yv = yMin + (i / 5) * (yMax - yMin);
+        const py = my(yv);
+        ctx.beginPath(); ctx.moveTo(ml, py); ctx.lineTo(ml + pw, py); ctx.stroke();
+        ctx.textAlign = 'right';
+        ctx.fillText(yv.toPrecision(3), ml - 6, py + 4);
+      }
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(ml, mt, pw, ph);
+      ctx.clip();
+
+      const drawLine = (ax, ay, color, width, dash = []) => {
+        if (!ax.length) return;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.setLineDash(dash);
+        ctx.beginPath();
+        for (let i = 0; i < ax.length; i++) {
+          const px = mx(ax[i]), py = my(ay[i]);
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+      };
+
+      if (p.has_processed && p.raw_x.length) drawLine(p.raw_x, p.raw_y, 'rgba(148,163,184,0.8)', 1.3);
+      if (p.baseline.length) drawLine(xs, p.baseline, '#d97706', 1.4, [5, 4]);
+      drawLine(xs, ys, '#1d4ed8', 1.9);
+
+      // Peak markers
+      (p.peaks || []).forEach(pk => {
+        const px = mx(pk.center), py = my(pk.height);
+        ctx.strokeStyle = 'rgba(239,68,68,0.6)';
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px, mt + ph); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath(); ctx.arc(px, py, 3.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#b91c1c';
+        ctx.textAlign = 'center';
+        ctx.fillText(pk.center.toFixed(1), px, Math.max(mt + 12, py - 8));
+      });
+
+      // Crosshair on hover
+      if (hoverClientX !== null && hoverClientX >= ml && hoverClientX <= ml + pw) {
+        const xHover = xMin + ((hoverClientX - ml) / pw) * (xMax - xMin);
+        let bestIdx = 0, bestDist = Infinity;
+        for (let i = 0; i < xs.length; i++) {
+          const d = Math.abs(xs[i] - xHover);
+          if (d < bestDist) { bestDist = d; bestIdx = i; }
+        }
+        const px = mx(xs[bestIdx]), py = my(ys[bestIdx]);
+        ctx.strokeStyle = '#94a3b8';
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.moveTo(px, mt); ctx.lineTo(px, mt + ph); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#1d4ed8';
+        ctx.beginPath(); ctx.arc(px, py, 4, 0, Math.PI * 2); ctx.fill();
+        document.getElementById('cursorReadout').textContent = `x = ${xs[bestIdx].toFixed(3)} ${p.x_unit}, y = ${ys[bestIdx].toFixed(4)} ${p.y_unit}`;
+      }
+      ctx.restore();
+
+      // Axis frame & titles
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(ml, mt, pw, ph);
+      ctx.fillStyle = '#334155';
+      ctx.font = '12px -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`${p.x_label} (${p.x_unit})`, ml + pw / 2, H - 6);
+    }
+
+    canvas.addEventListener('mousemove', e => {
+      const r = canvas.getBoundingClientRect();
+      drawSpectrum(e.clientX - r.left);
+    });
+    canvas.addEventListener('wheel', e => {
+      if (!state.lastResponse || state.lastResponse.plot.modality === 'beam_image_2d') return;
+      e.preventDefault();
+      const xs = state.lastResponse.plot.proc_x;
+      const fullMin = Math.min(...xs), fullMax = Math.max(...xs);
+      const [curMin, curMax] = state.viewX || [fullMin, fullMax];
+      const factor = e.deltaY < 0 ? 0.8 : 1.25;
+      const center = 0.5 * (curMin + curMax);
+      const half = Math.min(0.5 * (fullMax - fullMin), Math.max((fullMax - fullMin) * 0.02, 0.5 * (curMax - curMin) * factor));
+      state.viewX = [Math.max(fullMin, center - half), Math.min(fullMax, center + half)];
+      drawSpectrum();
+    }, { passive: false });
+    document.getElementById('resetZoomBtn').onclick = () => { state.viewX = null; drawSpectrum(); };
+    window.addEventListener('resize', () => drawSpectrum());
+
+    function renderTab() {
+      const el = document.getElementById('tabContent');
+      if (!state.lastResponse) { el.innerHTML = '<div class="readout">Run analysis to view results.</div>'; return; }
+      const { summary, exports } = state.lastResponse;
+      if (state.activeTab === 'peaks') {
+        if (summary.peaks && summary.peaks.length > 0) {
+          const rows = summary.peaks.map((p, i) => `<tr>
+            <td>#${i + 1}</td>
+            <td>${p.center.toFixed(3)}</td>
+            <td>${p.height.toFixed(3)}</td>
+            <td>${p.fwhm !== null ? p.fwhm.toFixed(3) : '—'}</td>
+            <td>${p.area !== null ? p.area.toFixed(2) : '—'}</td>
+            <td>${p.model}</td>
+            <td>${p.r_squared !== null ? p.r_squared.toFixed(5) : '—'}</td>
+          </tr>`).join('');
+          el.innerHTML = `<table class="data-table"><thead><tr><th>Peak</th><th>Center</th><th>Height</th><th>FWHM</th><th>Area</th><th>Model</th><th>R²</th></tr></thead><tbody>${rows}</tbody></table>`;
+        } else {
+          el.innerHTML = `<pre class="code-pane">${escapeHtml(exports.markdown)}</pre>`;
+        }
+      } else if (state.activeTab === 'markdown') {
+        el.innerHTML = `<pre class="code-pane">${escapeHtml(exports.markdown)}</pre>`;
+      } else if (state.activeTab === 'latex') {
+        el.innerHTML = `<pre class="code-pane">${escapeHtml(exports.latex)}</pre>`;
+      } else {
+        el.innerHTML = `<pre class="code-pane">${escapeHtml(exports.json_summary)}</pre>`;
+      }
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.activeTab = btn.dataset.tab;
+        renderTab();
+      };
+    });
+
+    document.querySelectorAll('[data-export]').forEach(btn => {
+      btn.onclick = () => {
+        if (!state.lastResponse) return;
+        const kind = btn.dataset.export;
+        const base = state.lastResponse.summary.source.file_name.replace(/\.[^.]+$/, '');
+        const map = {
+          markdown: [state.lastResponse.exports.markdown, `${base}_report.md`, 'text/markdown'],
+          json: [state.lastResponse.exports.json_summary, `${base}_summary.json`, 'application/json'],
+          latex: [state.lastResponse.exports.latex, `${base}_table.tex`, 'text/plain'],
+          svg: [state.lastResponse.exports.svg, `${base}_plot.svg`, 'image/svg+xml'],
+        };
+        const [content, filename, mime] = map[kind];
+        const blob = new Blob([content], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        a.click();
+        URL.revokeObjectURL(url);
+      };
+    });
+
+    document.getElementById('runBtn').onclick = runAnalysis;
+
+    function escapeHtml(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    init();
+  </script>
+</body>
+</html>

@@ -7,16 +7,22 @@ from pathlib import Path
 from ..errors import UnsupportedFormatError
 from ..schema import OpticsIR
 from .base import Reader, ReaderInfo, ReadOptions, read_head_bytes
+from .beam_image import BeamImageReader
 from .delimited import DelimitedReader
 from .jcamp import JcampReader
 from .ocean_optics import OceanOpticsReader
+from .renishaw_wdf import RenishawWdfReader
 from .spc import SpcReader
+from .thermo_spa import ThermoSpaReader
 
 # Explicit static registry — no dynamic filesystem scanning or globals() mutation.
 BUILTIN_READERS: tuple[Reader, ...] = (
+    RenishawWdfReader(),
+    ThermoSpaReader(),
     SpcReader(),
     JcampReader(),
     OceanOpticsReader(),
+    BeamImageReader(),
     DelimitedReader(),
 )
 

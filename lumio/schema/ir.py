@@ -9,7 +9,13 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from ..version import __version__
-from .metrics import BandgapMetrics, ColorimetryMetrics, PeakFeature
+from .metrics import (
+    BandgapMetrics,
+    BeamMetrics,
+    ColorimetryMetrics,
+    PeakFeature,
+    ThinFilmMetrics,
+)
 from .units import Modality
 
 
@@ -148,6 +154,58 @@ class SignalSeries(BaseModel):
         }
 
 
+class BeamImageData(BaseModel):
+    """Immutable 2D laser beam intensity map with validated dimensions and finite pixels."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    width: int = Field(ge=2)
+    height: int = Field(ge=2)
+    pixel_size_um: float | None = Field(default=None, gt=0.0)
+    intensity_unit: str = Field(default="counts", min_length=1)
+    pixels: tuple[tuple[float, ...], ...]
+
+    @model_validator(mode="after")
+    def _validate_matrix(self) -> BeamImageData:
+        if len(self.pixels) != self.height:
+            raise ValueError(
+                f"BeamImageData pixel rows ({len(self.pixels)}) must equal height ({self.height})."
+            )
+        for row_idx, row in enumerate(self.pixels):
+            if len(row) != self.width:
+                raise ValueError(
+                    f"BeamImageData row {row_idx} length ({len(row)}) must equal width ({self.width})."
+                )
+            if not all(math.isfinite(v) for v in row):
+                raise ValueError(f"BeamImageData row {row_idx} contains non-finite values.")
+        return self
+
+    @property
+    def min_val(self) -> float:
+        return min(min(r) for r in self.pixels)
+
+    @property
+    def max_val(self) -> float:
+        return max(max(r) for r in self.pixels)
+
+    @property
+    def mean_val(self) -> float:
+        total = sum(sum(r) for r in self.pixels)
+        return total / (self.width * self.height)
+
+    def summary_dict(self) -> dict[str, Any]:
+        """Return a bounded summary dictionary omitting raw 2D pixel matrices."""
+        return {
+            "width": self.width,
+            "height": self.height,
+            "pixel_size_um": self.pixel_size_um,
+            "intensity_unit": self.intensity_unit,
+            "min_val": self.min_val,
+            "max_val": self.max_val,
+            "mean_val": self.mean_val,
+        }
+
+
 class OpticsIR(BaseModel):
     """Single source of truth intermediate representation for optical measurement data."""
 
@@ -158,19 +216,33 @@ class OpticsIR(BaseModel):
     modality: Modality = "spectrum_1d"
     source: SourceInfo
     instrument: InstrumentMetadata = Field(default_factory=InstrumentMetadata)
-    raw: SignalSeries
+    raw: SignalSeries | None = None
+    beam_image: BeamImageData | None = None
     processed: SignalSeries | None = None
     baseline: tuple[float, ...] | None = None
     peaks: list[PeakFeature] = Field(default_factory=list)
     colorimetry: ColorimetryMetrics | None = None
     bandgap: BandgapMetrics | None = None
+    beam: BeamMetrics | None = None
+    thin_film: ThinFilmMetrics | None = None
     warnings: list[DiagnosticWarning] = Field(default_factory=list)
     provenance: list[ProvenanceStep] = Field(default_factory=list)
 
     @model_validator(mode="after")
-    def _validate_baseline(self) -> OpticsIR:
+    def _validate_modality_payload(self) -> OpticsIR:
+        if self.modality == "beam_image_2d":
+            if self.beam_image is None:
+                raise ValueError("OpticsIR with modality='beam_image_2d' requires beam_image.")
+        else:
+            if self.raw is None:
+                raise ValueError(
+                    f"OpticsIR with modality={self.modality!r} requires raw SignalSeries."
+                )
+
         if self.baseline is not None:
             target = self.processed if self.processed is not None else self.raw
+            if target is None:
+                raise ValueError("baseline cannot be set without a 1D signal.")
             if len(self.baseline) != len(target.x):
                 raise ValueError(
                     f"baseline length ({len(self.baseline)}) must match active signal length ({len(target.x)})."
@@ -181,18 +253,22 @@ class OpticsIR(BaseModel):
 
     @property
     def active_signal(self) -> SignalSeries:
-        """Return ``processed`` if present, otherwise ``raw``."""
-        return self.processed if self.processed is not None else self.raw
+        """Return ``processed`` if present, otherwise ``raw`` (for 1D spectral modalities)."""
+        sig = self.processed if self.processed is not None else self.raw
+        if sig is None:
+            raise ValueError("active_signal is only available for 1D spectral modalities.")
+        return sig
 
     def to_summary_dict(self) -> dict[str, Any]:
         """Serialize OpticsIR into a bounded AI-safe summary omitting raw numeric arrays."""
-        data: dict[str, Any] = {
+        return {
             "schema_version": self.schema_version,
             "producer_version": self.producer_version,
             "modality": self.modality,
             "source": self.source.model_dump(mode="json"),
             "instrument": self.instrument.model_dump(mode="json"),
-            "raw": self.raw.summary_dict(),
+            "raw": self.raw.summary_dict() if self.raw is not None else None,
+            "beam_image": self.beam_image.summary_dict() if self.beam_image is not None else None,
             "processed": self.processed.summary_dict() if self.processed is not None else None,
             "has_baseline": self.baseline is not None,
             "peaks": [p.model_dump(mode="json") for p in self.peaks],
@@ -200,14 +276,18 @@ class OpticsIR(BaseModel):
             if self.colorimetry is not None
             else None,
             "bandgap": self.bandgap.model_dump(mode="json") if self.bandgap is not None else None,
+            "beam": self.beam.model_dump(mode="json") if self.beam is not None else None,
+            "thin_film": self.thin_film.model_dump(mode="json")
+            if self.thin_film is not None
+            else None,
             "warnings": [w.model_dump(mode="json") for w in self.warnings],
             "provenance": [s.model_dump(mode="json") for s in self.provenance],
         }
-        return data
 
 
 __all__ = [
     "AxisSpec",
+    "BeamImageData",
     "DiagnosticWarning",
     "InstrumentMetadata",
     "OpticsIR",

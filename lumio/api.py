@@ -11,6 +11,7 @@ from .processing import (
     BaselineMethod,
     PeakModel,
     PipelineConfig,
+    Polarization,
     SmoothMethod,
     TaucTransition,
     run_pipeline,
@@ -19,6 +20,8 @@ from .readers import ReaderInfo, ReadOptions, list_readers, read_spectrum, resol
 from .render import render_json, render_latex, render_markdown, render_svg, save_matplotlib_figure
 from .schema import (
     BandgapMetrics,
+    BeamImageData,
+    BeamMetrics,
     ColorimetryMetrics,
     DiagnosticWarning,
     InstrumentMetadata,
@@ -27,6 +30,7 @@ from .schema import (
     ProvenanceStep,
     SignalSeries,
     SourceInfo,
+    ThinFilmMetrics,
 )
 
 
@@ -50,8 +54,12 @@ class ParseResult:
         return self._ir.instrument
 
     @property
-    def raw(self) -> SignalSeries:
+    def raw(self) -> SignalSeries | None:
         return self._ir.raw
+
+    @property
+    def beam_image(self) -> BeamImageData | None:
+        return self._ir.beam_image
 
     @property
     def processed(self) -> SignalSeries | None:
@@ -76,6 +84,14 @@ class ParseResult:
     @property
     def bandgap(self) -> BandgapMetrics | None:
         return self._ir.bandgap
+
+    @property
+    def beam(self) -> BeamMetrics | None:
+        return self._ir.beam
+
+    @property
+    def thin_film(self) -> ThinFilmMetrics | None:
+        return self._ir.thin_film
 
     @property
     def warnings(self) -> list[DiagnosticWarning]:
@@ -187,6 +203,7 @@ def inspect(
     x_unit: str | None = None,
     y_unit: str | None = None,
     excitation_wavelength_nm: float | None = None,
+    pixel_size_um: float | None = None,
 ) -> dict[str, Any]:
     """Fast metadata, format detection, and bounded axis summary without heavy processing."""
     resolved_path = Path(path)
@@ -195,6 +212,7 @@ def inspect(
         x_unit=x_unit,
         y_unit=y_unit,
         excitation_wavelength_nm=excitation_wavelength_nm,
+        pixel_size_um=pixel_size_um,
     )
     ir = selected_reader.read(resolved_path, options=options)
     summary = ir.to_summary_dict()
@@ -213,6 +231,7 @@ def parse(
     x_unit: str | None = None,
     y_unit: str | None = None,
     excitation_wavelength_nm: float | None = None,
+    pixel_size_um: float | None = None,
     target_x_unit: str | None = None,
     target_y_unit: str | None = None,
     baseline: BaselineMethod = "none",
@@ -232,6 +251,12 @@ def parse(
     bandgap: TaucTransition | None = None,
     bandgap_thickness_cm: float | None = None,
     bandgap_window_ev: tuple[float, float] | None = None,
+    fit_beam: bool = False,
+    thin_film_n: float | None = None,
+    thin_film_n_substrate: float = 1.52,
+    thin_film_bounds_nm: tuple[float, float] = (50.0, 2000.0),
+    thin_film_angle_deg: float = 0.0,
+    thin_film_polarization: Polarization = "unpolarized",
     pipeline_config: PipelineConfig | None = None,
 ) -> ParseResult:
     """Parse an instrument file into ``OpticsIR`` and execute the deterministic analysis pipeline."""
@@ -239,6 +264,7 @@ def parse(
         x_unit=x_unit,
         y_unit=y_unit,
         excitation_wavelength_nm=excitation_wavelength_nm,
+        pixel_size_um=pixel_size_um,
     )
     ir = read_spectrum(path, reader=reader, options=options)
 
@@ -262,6 +288,13 @@ def parse(
         bandgap=bandgap,
         bandgap_thickness_cm=bandgap_thickness_cm,
         bandgap_window_ev=bandgap_window_ev,
+        fit_beam=fit_beam,
+        pixel_size_um=pixel_size_um,
+        thin_film_n=thin_film_n,
+        thin_film_n_substrate=thin_film_n_substrate,
+        thin_film_bounds_nm=thin_film_bounds_nm,
+        thin_film_angle_deg=thin_film_angle_deg,
+        thin_film_polarization=thin_film_polarization,
     )
 
     needs_pipeline = any(
@@ -273,6 +306,8 @@ def parse(
             config.find_peaks,
             config.colorimetry,
             config.bandgap is not None,
+            config.fit_beam,
+            config.thin_film_n is not None,
         ]
     )
     final_ir = run_pipeline(ir, config) if needs_pipeline else ir

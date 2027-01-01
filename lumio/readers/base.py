@@ -27,6 +27,7 @@ class ReadOptions:
     x_unit: str | None = None
     y_unit: str | None = None
     excitation_wavelength_nm: float | None = None
+    pixel_size_um: float | None = None
     x_column: int = 0
     y_column: int = 1
     encoding: str = "utf-8"

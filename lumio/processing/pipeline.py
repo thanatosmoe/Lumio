@@ -8,10 +8,12 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ..schema import OpticsIR
 from .baseline import apply_baseline_airpls, apply_baseline_als, apply_baseline_polynomial
+from .beam import fit_beam_gaussian_2d
 from .colorimetry import compute_colorimetry
 from .peaks import PeakModel, detect_and_fit_peaks
 from .semiconductor import TaucTransition, compute_tauc_bandgap
 from .smooth import apply_smooth_gaussian, apply_smooth_savgol
+from .thin_film import Polarization, fit_thin_film_thickness
 from .units import convert_x_axis, convert_y_axis
 
 BaselineMethod = Literal["none", "als", "airpls", "poly"]
@@ -48,10 +50,23 @@ class PipelineConfig(BaseModel):
     bandgap_thickness_cm: float | None = Field(default=None, gt=0.0)
     bandgap_window_ev: tuple[float, float] | None = None
 
+    fit_beam: bool = False
+    pixel_size_um: float | None = Field(default=None, gt=0.0)
+
+    thin_film_n: float | None = Field(default=None, gt=0.0)
+    thin_film_n_substrate: float = Field(default=1.52, gt=0.0)
+    thin_film_bounds_nm: tuple[float, float] = (50.0, 2000.0)
+    thin_film_angle_deg: float = Field(default=0.0, ge=0.0, lt=90.0)
+    thin_film_polarization: Polarization = "unpolarized"
+
 
 def run_pipeline(ir: OpticsIR, config: PipelineConfig) -> OpticsIR:
     """Execute configured processing stages in deterministic order without mutating ``ir``."""
     current = ir.model_copy(deep=True)
+
+    if config.fit_beam:
+        current = fit_beam_gaussian_2d(current, pixel_size_um=config.pixel_size_um)
+        return current
 
     if config.target_x_unit:
         current = convert_x_axis(current, config.target_x_unit)
@@ -93,6 +108,16 @@ def run_pipeline(ir: OpticsIR, config: PipelineConfig) -> OpticsIR:
             transition=config.bandgap,
             thickness_cm=config.bandgap_thickness_cm,
             fit_window_ev=config.bandgap_window_ev,
+        )
+
+    if config.thin_film_n is not None:
+        current = fit_thin_film_thickness(
+            current,
+            n_film=config.thin_film_n,
+            n_substrate=config.thin_film_n_substrate,
+            thickness_bounds_nm=config.thin_film_bounds_nm,
+            angle_deg=config.thin_film_angle_deg,
+            polarization=config.thin_film_polarization,
         )
 
     return current

@@ -24,10 +24,10 @@ jobs:
       - name: Set up Python ${{ matrix.python-version }}
         run: uv python install ${{ matrix.python-version }}
 
-      - name: Install editable package with dev and test extras
+      - name: Install editable package with dev, test, webui, mcp, and imaging extras
         run: |
           uv venv --python ${{ matrix.python-version }} .venv
-          uv pip install -e ".[dev,test]"
+          uv pip install -e ".[dev,test,webui,mcp,imaging]"
 
       - name: Lint with Ruff
         run: uv run --no-sync ruff check lumio tests

@@ -50,6 +50,133 @@ def _downsample_indices(n: int, max_points: int = 1600) -> list[int]:
     return [min(n - 1, round(i * step)) for i in range(max_points)]
 
 
+def _viridis_rgb(t: float) -> str:
+    """Compact 5-stop Viridis-like perceptual colormap for 2D beam profile SVG heatmaps."""
+    stops = (
+        (0.00, (68, 1, 84)),
+        (0.25, (59, 82, 139)),
+        (0.50, (33, 145, 140)),
+        (0.75, (94, 201, 98)),
+        (1.00, (253, 231, 37)),
+    )
+    t_c = max(0.0, min(1.0, t))
+    for i in range(len(stops) - 1):
+        t0, c0 = stops[i]
+        t1, c1 = stops[i + 1]
+        if t0 <= t_c <= t1:
+            f = (t_c - t0) / max(t1 - t0, 1e-12)
+            r = round(c0[0] + f * (c1[0] - c0[0]))
+            g = round(c0[1] + f * (c1[1] - c0[1]))
+            b = round(c0[2] + f * (c1[2] - c0[2]))
+            return f"#{r:02x}{g:02x}{b:02x}"
+    return "#fde725"
+
+
+def _render_beam_svg(ir: OpticsIR, *, width: int, height: int, title: str | None) -> str:
+    bi = ir.beam_image
+    assert bi is not None
+    plot_title = title or f"{ir.source.file_name} — 2D Beam Profile ({bi.width}x{bi.height})"
+
+    # Downsample grid to at most 48x48 vector cells for compact, crisp SVG rendering
+    grid_w = min(bi.width, 48)
+    grid_h = min(bi.height, 48)
+    v_min, v_max = bi.min_val, bi.max_val
+    span = max(v_max - v_min, 1e-12)
+
+    margin_l, margin_t, margin_b = 64, 54, 48
+    avail_w = max(width - margin_l - 220, 180)
+    avail_h = max(height - margin_t - margin_b, 180)
+    aspect = bi.width / max(bi.height, 1)
+    if avail_w / avail_h > aspect:
+        box_h = avail_h
+        box_w = box_h * aspect
+    else:
+        box_w = avail_w
+        box_h = box_w / aspect
+
+    cell_w = box_w / grid_w
+    cell_h = box_h / grid_h
+
+    parts: list[str] = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
+        f'viewBox="0 0 {width} {height}" role="img" aria-label="{escape(plot_title)}">',
+        "<style>",
+        "  text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; fill: #1e293b; }",
+        "  .title { font-size: 16px; font-weight: 600; }",
+        "  .meta { font-size: 12px; fill: #334155; }",
+        "  .label { font-size: 11px; fill: #64748b; }",
+        "</style>",
+        f'<rect width="{width}" height="{height}" fill="#ffffff"/>',
+        f'<text class="title" x="{margin_l}" y="32">{escape(plot_title)}</text>',
+    ]
+
+    for gy in range(grid_h):
+        sy = min(bi.height - 1, int((gy + 0.5) * bi.height / grid_h))
+        row = bi.pixels[sy]
+        y_pos = margin_t + gy * cell_h
+        for gx in range(grid_w):
+            sx = min(bi.width - 1, int((gx + 0.5) * bi.width / grid_w))
+            color = _viridis_rgb((row[sx] - v_min) / span)
+            x_pos = margin_l + gx * cell_w
+            parts.append(
+                f'<rect x="{x_pos:.2f}" y="{y_pos:.2f}" width="{cell_w + 0.4:.2f}" '
+                f'height="{cell_h + 0.4:.2f}" fill="{color}"/>'
+            )
+
+    # Overlay fitted 1/e^2 ellipse if beam metrics exist
+    if ir.beam is not None:
+        bm = ir.beam
+        scale = bm.pixel_size_um if bm.pixel_size_um is not None else 1.0
+        cx_px = bm.centroid_x / scale
+        cy_px = bm.centroid_y / scale
+        rx_px = 0.5 * bm.width_1e2_major / scale
+        ry_px = 0.5 * bm.width_1e2_minor / scale
+        ecx = margin_l + (cx_px / bi.width) * box_w
+        ecy = margin_t + (cy_px / bi.height) * box_h
+        erx = (rx_px / bi.width) * box_w
+        ery = (ry_px / bi.height) * box_h
+        parts.append(
+            f'<ellipse cx="{ecx:.2f}" cy="{ecy:.2f}" rx="{erx:.2f}" ry="{ery:.2f}" '
+            f'transform="rotate({bm.angle_deg:.2f} {ecx:.2f} {ecy:.2f})" '
+            f'fill="none" stroke="#ffffff" stroke-width="2" stroke-dasharray="5,3"/>'
+        )
+        parts.append(
+            f'<circle cx="{ecx:.2f}" cy="{ecy:.2f}" r="3.5" fill="#ef4444" stroke="#ffffff" stroke-width="1.2"/>'
+        )
+
+    parts.append(
+        f'<rect x="{margin_l}" y="{margin_t}" width="{box_w:.2f}" height="{box_h:.2f}" '
+        f'fill="none" stroke="#334155" stroke-width="1.25"/>'
+    )
+
+    # Side metrics readout
+    sx_info = margin_l + box_w + 26
+    sy_info = margin_t + 20
+    info_lines = [
+        f"Frame: {bi.width} x {bi.height} px",
+        f"Range: [{v_min:.2f}, {v_max:.2f}]",
+    ]
+    if ir.beam is not None:
+        bm = ir.beam
+        info_lines.extend(
+            [
+                f"1/e² Major: {bm.width_1e2_major:.2f} {bm.unit}",
+                f"1/e² Minor: {bm.width_1e2_minor:.2f} {bm.unit}",
+                f"FWHM: {bm.fwhm_major:.2f} x {bm.fwhm_minor:.2f} {bm.unit}",
+                f"Ellipticity: {bm.ellipticity:.3f}",
+                f"Angle: {bm.angle_deg:+.1f} deg",
+                f"Fit R²: {bm.r_squared:.4f}",
+            ]
+        )
+    for i, ln in enumerate(info_lines):
+        parts.append(
+            f'<text class="meta" x="{sx_info:.1f}" y="{sy_info + i * 22:.1f}">{escape(ln)}</text>'
+        )
+
+    parts.append("</svg>")
+    return "\n".join(parts) + "\n"
+
+
 def render_svg(
     ir: OpticsIR,
     *,
@@ -60,10 +187,12 @@ def render_svg(
     show_baseline: bool = True,
     show_peaks: bool = True,
 ) -> str:
-    """Render a publication-grade vector SVG spectrum plot using pure stdlib XML generation."""
+    """Render a publication-grade vector SVG spectrum or 2D beam profile plot."""
+    if ir.modality == "beam_image_2d" and ir.beam_image is not None:
+        return _render_beam_svg(ir, width=width, height=height, title=title)
     sig = ir.active_signal
     has_processed = ir.processed is not None
-    same_x_unit = ir.raw.x_axis.unit == sig.x_axis.unit
+    same_x_unit = ir.raw is not None and ir.raw.x_axis.unit == sig.x_axis.unit
 
     margin_l, margin_r, margin_t, margin_b = 84, 34, 54, 66
     plot_w = max(width - margin_l - margin_r, 120)

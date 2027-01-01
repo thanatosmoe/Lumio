@@ -13,7 +13,7 @@ from ..api import convert as api_convert
 from ..api import inspect as api_inspect
 from ..api import list_readers as api_list_readers
 from ..api import parse as api_parse
-from ..errors import LumioError
+from ..errors import DependencyMissingError, LumioError
 from ..processing import BaselineMethod, PeakModel, SmoothMethod, TaucTransition
 from ..version import __version__
 
@@ -95,6 +95,10 @@ def cmd_inspect(
         float | None,
         typer.Option("--excitation-nm", help="Laser excitation wavelength in nm (for Raman)."),
     ] = None,
+    pixel_size_um: Annotated[
+        float | None,
+        typer.Option("--pixel-size-um", help="Detector pixel pitch in um (for 2D beam images)."),
+    ] = None,
     as_json: Annotated[bool, typer.Option("--json", help="Emit bounded JSON summary.")] = False,
 ) -> None:
     """Inspect format detection, instrument metadata, and axis ranges without heavy processing."""
@@ -105,6 +109,7 @@ def cmd_inspect(
             x_unit=x_unit,
             y_unit=y_unit,
             excitation_wavelength_nm=excitation_nm,
+            pixel_size_um=pixel_size_um,
         )
     except LumioError as exc:
         _fail(exc)
@@ -114,20 +119,27 @@ def cmd_inspect(
         return
 
     det = info["detection"]
-    raw = info["raw"]
     typer.echo(f"File:       {info['source']['file_name']} ({info['source']['bytes']:,} bytes)")
     typer.echo(
         f"Reader:     {det['reader']} ({det['display_name']}, confidence={det['confidence']})"
     )
-    typer.echo(f"Points:     {raw['point_count']}")
-    typer.echo(
-        f"X Axis:     {raw['x_axis']['label']} [{raw['x_axis']['unit']}] "
-        f"({raw['x_min']:.4g} .. {raw['x_max']:.4g})"
-    )
-    typer.echo(
-        f"Y Axis:     {raw['y_axis']['label']} [{raw['y_axis']['unit']}] "
-        f"({raw['y_min']:.4g} .. {raw['y_max']:.4g})"
-    )
+    if info["modality"] == "beam_image_2d" and info.get("beam_image"):
+        bi = info["beam_image"]
+        typer.echo(f"Frame:      {bi['width']} x {bi['height']} px")
+        typer.echo(
+            f"Intensity:  {bi['min_val']:.4g} .. {bi['max_val']:.4g} ({bi['intensity_unit']})"
+        )
+    elif info.get("raw"):
+        raw = info["raw"]
+        typer.echo(f"Points:     {raw['point_count']}")
+        typer.echo(
+            f"X Axis:     {raw['x_axis']['label']} [{raw['x_axis']['unit']}] "
+            f"({raw['x_min']:.4g} .. {raw['x_max']:.4g})"
+        )
+        typer.echo(
+            f"Y Axis:     {raw['y_axis']['label']} [{raw['y_axis']['unit']}] "
+            f"({raw['y_min']:.4g} .. {raw['y_max']:.4g})"
+        )
     if info["warnings"]:
         typer.echo("Warnings:")
         for w in info["warnings"]:
@@ -136,7 +148,7 @@ def cmd_inspect(
 
 @app.command("parse")
 def cmd_parse(
-    file_path: Annotated[Path, typer.Argument(help="Path to raw spectroscopic file.")],
+    file_path: Annotated[Path, typer.Argument(help="Path to raw spectroscopic or beam file.")],
     output: Annotated[
         Path | None,
         typer.Option("--output", "-o", help="Output file (.md, .json, .tex, .svg, .csv, .png)."),
@@ -159,6 +171,10 @@ def cmd_parse(
     ] = None,
     excitation_nm: Annotated[
         float | None, typer.Option("--excitation-nm", help="Excitation laser wavelength in nm.")
+    ] = None,
+    pixel_size_um: Annotated[
+        float | None,
+        typer.Option("--pixel-size-um", help="Detector pixel pitch in um (for 2D beam images)."),
     ] = None,
     target_x_unit: Annotated[
         str | None,
@@ -204,11 +220,24 @@ def cmd_parse(
             "--bandgap", help="Estimate Tauc optical bandgap: direct_allowed or indirect_allowed."
         ),
     ] = None,
+    beam: Annotated[
+        bool,
+        typer.Option("--beam/--no-beam", help="Fit 2D rotated Gaussian to beam profile image."),
+    ] = False,
+    thin_film_n: Annotated[
+        float | None,
+        typer.Option(
+            "--thin-film-n", help="Fit single-layer thin-film thickness via TMM using film index n."
+        ),
+    ] = None,
+    thin_film_n_sub: Annotated[
+        float, typer.Option("--thin-film-n-sub", help="Substrate refractive index for TMM fit.")
+    ] = 1.52,
     summary_only: Annotated[
         bool, typer.Option("--summary-only", help="Omit raw float arrays when outputting JSON.")
     ] = False,
 ) -> None:
-    """Parse, process, and render an optical spectrum to Markdown, JSON, LaTeX, or SVG."""
+    """Parse, process, and render an optical measurement to Markdown, JSON, LaTeX, or SVG."""
     try:
         result = api_parse(
             file_path,
@@ -216,6 +245,7 @@ def cmd_parse(
             x_unit=x_unit,
             y_unit=y_unit,
             excitation_wavelength_nm=excitation_nm,
+            pixel_size_um=pixel_size_um,
             target_x_unit=target_x_unit,
             target_y_unit=target_y_unit,
             baseline=baseline,
@@ -227,6 +257,9 @@ def cmd_parse(
             peak_model=peak_model,
             colorimetry=cie,
             bandgap=bandgap,
+            fit_beam=beam,
+            thin_film_n=thin_film_n,
+            thin_film_n_substrate=thin_film_n_sub,
         )
         if output is not None:
             written = result.save(
@@ -306,6 +339,40 @@ def cmd_convert(
         typer.echo(f"Converted {input_path.name} -> {written}")
     except LumioError as exc:
         _fail(exc)
+
+
+@app.command("webui")
+def cmd_webui(
+    host: Annotated[str, typer.Option("--host", help="Bind host address.")] = "127.0.0.1",
+    port: Annotated[int, typer.Option("--port", help="Bind port number.")] = 7860,
+) -> None:
+    """Launch the offline interactive local Lumio WebUI."""
+    try:
+        from ..webui import run_webui
+    except ImportError as exc:
+        _fail(
+            DependencyMissingError(
+                f"Optional [webui] dependencies are not installed ({exc}).",
+                hint='Install the webui extra: uv pip install "lumio[webui]"',
+            )
+        )
+    typer.echo(f"Starting Lumio Local WebUI at http://{host}:{port}")
+    run_webui(host=host, port=port)
+
+
+@app.command("mcp")
+def cmd_mcp() -> None:
+    """Start the Lumio stdio MCP server (stdout reserved exclusively for JSON-RPC)."""
+    try:
+        from ..mcp import run_mcp_stdio
+    except ImportError as exc:
+        _fail(
+            DependencyMissingError(
+                f"Optional [mcp] dependency is not installed ({exc}).",
+                hint='Install the mcp extra: uv pip install "lumio[mcp]"',
+            )
+        )
+    run_mcp_stdio()
 
 
 __all__ = ["app"]

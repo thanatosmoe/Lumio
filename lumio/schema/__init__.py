@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from .ir import (
     AxisSpec,
+    BeamImageData,
     DiagnosticWarning,
     InstrumentMetadata,
     OpticsIR,
@@ -12,7 +13,13 @@ from .ir import (
     SourceInfo,
     utc_now_iso,
 )
-from .metrics import BandgapMetrics, ColorimetryMetrics, PeakFeature
+from .metrics import (
+    BandgapMetrics,
+    BeamMetrics,
+    ColorimetryMetrics,
+    PeakFeature,
+    ThinFilmMetrics,
+)
 from .units import (
     CANONICAL_X_UNITS,
     CANONICAL_Y_UNITS,
@@ -28,6 +35,8 @@ __all__ = [
     "CANONICAL_Y_UNITS",
     "AxisSpec",
     "BandgapMetrics",
+    "BeamImageData",
+    "BeamMetrics",
     "ColorimetryMetrics",
     "DiagnosticWarning",
     "InstrumentMetadata",
@@ -39,6 +48,7 @@ __all__ = [
     "SourceInfo",
     "SpectralXUnit",
     "SpectralYUnit",
+    "ThinFilmMetrics",
     "normalize_x_unit",
     "normalize_y_unit",
     "utc_now_iso",

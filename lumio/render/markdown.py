@@ -1,4 +1,4 @@
-"""Structured Markdown lab report renderer for OpticsIR."""
+"""Structured Markdown lab report renderer for OpticsIR (1D spectra & 2D beam profiles)."""
 
 from __future__ import annotations
 
@@ -13,7 +13,6 @@ def _fmt_num(val: float | None, precision: int = 4) -> str:
 
 def render_markdown(ir: OpticsIR) -> str:
     """Render an ``OpticsIR`` into a structured Markdown laboratory analysis report."""
-    sig = ir.active_signal
     lines: list[str] = [
         f"# Lumio Analysis Report — `{ir.source.file_name}`",
         "",
@@ -25,10 +24,25 @@ def render_markdown(ir: OpticsIR) -> str:
         f"| Detected Reader | `{ir.source.reader}` |",
         f"| SHA-256 | `{ir.source.sha256[:16]}...` |",
         f"| Modality | `{ir.modality}` |",
-        f"| Data Points | {sig.point_count} |",
-        f"| X Axis | {sig.x_axis.label} (`{sig.x_axis.unit}`) [{sig.x_min:.4g}, {sig.x_max:.4g}] |",
-        f"| Y Axis | {sig.y_axis.label} (`{sig.y_axis.unit}`) [{sig.y_min:.4g}, {sig.y_max:.4g}] |",
     ]
+
+    if ir.modality == "beam_image_2d" and ir.beam_image is not None:
+        bi = ir.beam_image
+        lines.append(f"| Frame Dimensions | {bi.width} × {bi.height} px |")
+        lines.append(
+            f"| Intensity Range | [{bi.min_val:.4g}, {bi.max_val:.4g}] ({bi.intensity_unit}) |"
+        )
+        if bi.pixel_size_um is not None:
+            lines.append(f"| Pixel Pitch | {bi.pixel_size_um:.4g} um |")
+    else:
+        sig = ir.active_signal
+        lines.append(f"| Data Points | {sig.point_count} |")
+        lines.append(
+            f"| X Axis | {sig.x_axis.label} (`{sig.x_axis.unit}`) [{sig.x_min:.4g}, {sig.x_max:.4g}] |"
+        )
+        lines.append(
+            f"| Y Axis | {sig.y_axis.label} (`{sig.y_axis.unit}`) [{sig.y_min:.4g}, {sig.y_max:.4g}] |"
+        )
 
     inst = ir.instrument
     if inst.vendor:
@@ -46,7 +60,8 @@ def render_markdown(ir: OpticsIR) -> str:
     if inst.acquired_at:
         lines.append(f"| Acquired At | {inst.acquired_at} |")
 
-    if ir.peaks:
+    if ir.peaks and ir.raw is not None:
+        sig = ir.active_signal
         lines.extend(
             [
                 "",
@@ -95,6 +110,43 @@ def render_markdown(ir: OpticsIR) -> str:
                 f"| Optical Bandgap ($E_g$) | {bg.eg_ev:.4f} eV |",
                 f"| Linear Fit Range | [{bg.fit_range_ev[0]:.4f}, {bg.fit_range_ev[1]:.4f}] eV |",
                 f"| Linear Fit $R^2$ | {bg.r_squared:.5f} |",
+            ]
+        )
+
+    if ir.beam is not None:
+        bm = ir.beam
+        u = bm.unit
+        lines.extend(
+            [
+                "",
+                "## 2D Gaussian Laser Beam Profile",
+                "",
+                "| Metric | Value |",
+                "| --- | ---: |",
+                f"| Centroid $(x_0, y_0)$ | ({bm.centroid_x:.3f}, {bm.centroid_y:.3f}) {u} |",
+                f"| $1/e^2$ Diameter (Major × Minor) | {bm.width_1e2_major:.3f} × {bm.width_1e2_minor:.3f} {u} |",
+                f"| FWHM (Major × Minor) | {bm.fwhm_major:.3f} × {bm.fwhm_minor:.3f} {u} |",
+                f"| Ellipticity | {bm.ellipticity:.4f} |",
+                f"| Orientation Angle | {bm.angle_deg:+.2f}° |",
+                f"| Peak Intensity / Background | {bm.peak_intensity:.3f} / {bm.background:.3f} |",
+                f"| 2D Fit $R^2$ | {bm.r_squared:.5f} |",
+            ]
+        )
+
+    if ir.thin_film is not None:
+        tf = ir.thin_film
+        lines.extend(
+            [
+                "",
+                "## Thin-Film TMM Thickness Fit",
+                "",
+                "| Metric | Value |",
+                "| --- | ---: |",
+                f"| Optical Channel | `{tf.mode}` |",
+                f"| Fitted Thickness | {tf.thickness_nm:.2f} nm |",
+                f"| Film / Substrate Index ($n$) | {tf.refractive_index_film:.4f} / {tf.refractive_index_substrate:.4f} |",
+                f"| Angle of Incidence | {tf.angle_deg:.2f}° |",
+                f"| RMSE / $R^2$ | {tf.rmse:.5f} / {tf.r_squared:.5f} |",
             ]
         )
 

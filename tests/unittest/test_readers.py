@@ -70,7 +70,15 @@ def _build_spc_bytes(
 def test_list_readers_static_registry() -> None:
     infos = list_readers()
     ids = [r.id for r in infos]
-    assert ids == ["spc", "jcamp", "ocean_optics", "delimited"]
+    assert ids == [
+        "renishaw_wdf",
+        "thermo_spa",
+        "spc",
+        "jcamp",
+        "ocean_optics",
+        "beam_image",
+        "delimited",
+    ]
     # Generic delimited must have lowest priority
     assert infos[-1].priority < infos[0].priority
 

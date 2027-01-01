@@ -10,11 +10,13 @@ from .baseline import (
     compute_als_baseline,
     compute_polynomial_baseline,
 )
+from .beam import fit_beam_gaussian_2d
 from .colorimetry import compute_colorimetry
 from .peaks import PeakModel, detect_and_fit_peaks
 from .pipeline import BaselineMethod, PipelineConfig, SmoothMethod, run_pipeline
 from .semiconductor import TaucTransition, compute_tauc_bandgap
 from .smooth import apply_smooth_gaussian, apply_smooth_savgol
+from .thin_film import Polarization, compute_tmm_spectrum, fit_thin_film_thickness
 from .units import (
     C_THZ_NM,
     CM_INV_PER_NM,
@@ -37,6 +39,7 @@ __all__ = [
     "BaselineMethod",
     "PeakModel",
     "PipelineConfig",
+    "Polarization",
     "SmoothMethod",
     "TaucTransition",
     "apply_baseline_airpls",
@@ -49,9 +52,12 @@ __all__ = [
     "compute_colorimetry",
     "compute_polynomial_baseline",
     "compute_tauc_bandgap",
+    "compute_tmm_spectrum",
     "convert_x_axis",
     "convert_x_values",
     "convert_y_axis",
     "detect_and_fit_peaks",
+    "fit_beam_gaussian_2d",
+    "fit_thin_film_thickness",
     "run_pipeline",
 ]

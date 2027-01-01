@@ -9,7 +9,7 @@
 <p>
   <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.11+"></a>
   <a href="#license"><img src="https://img.shields.io/badge/license-Apache--2.0-22c55e?style=flat-square" alt="License Apache-2.0"></a>
-  <a href="#roadmap"><img src="https://img.shields.io/badge/version-v0.1.0--alpha-2563eb?style=flat-square" alt="Version v0.1.0-alpha"></a>
+  <a href="#roadmap"><img src="https://img.shields.io/badge/version-v0.3.0-2563eb?style=flat-square" alt="Version v0.3.0"></a>
   <a href="https://docs.astral.sh/ruff/"><img src="https://img.shields.io/badge/code%20style-ruff-d7ff64?style=flat-square&logo=ruff&logoColor=black" alt="Code style: Ruff"></a>
   <a href="#why-lumio"><img src="https://img.shields.io/badge/privacy-local--first%20%7C%20zero%20telemetry-0f172a?style=flat-square" alt="Local-First"></a>
 </p>
@@ -61,18 +61,19 @@ Lumio is built on four non-negotiable engineering principles:
 
 | Reader ID | Instrument / Standard Format | Extensions | Priority | Status |
 | :--- | :--- | :--- | :---: | :---: |
+| `renishaw_wdf` | Renishaw WiRE Binary WDF | `.wdf` | 85 | ✅ v0.3 |
+| `thermo_spa` | Thermo Fisher OMNIC Binary SPA | `.spa` | 85 | ✅ v0.3 |
 | `spc` | Galactic / Thermo / Grams Binary SPC (`0x4B`) | `.spc` | 80 | ✅ v0.1 |
 | `jcamp` | JCAMP-DX ASCII Standard (`XYDATA` / `XYPOINTS`) | `.dx`, `.jdx`, `.jcamp` | 70 | ✅ v0.1 |
 | `ocean_optics` | Ocean Insight / OceanView / SpectraSuite | `.txt`, `.sco`, `.scope` | 60 | ✅ v0.1 |
+| `beam_image` | 2D Laser Beam Profile Images | `.png`, `.tiff`, `.tif`, `.bmp` | 55 | ✅ v0.2 |
 | `delimited` | Thorlabs / Avantes / Generic CSV, TSV & ASCII | `.csv`, `.tsv`, `.txt`, `.dat`, `.asc` | 10 | ✅ v0.1 |
-| `beam_image` | 2D Laser Beam Profile Images | `.png`, `.tiff` | — | 🗓️ v0.2 |
-| `renishaw_wdf` / `thermo_spa` | Renishaw WiRE & Thermo OMNIC | `.wdf`, `.spa` | — | 🗓️ v0.3 |
 
 > Want to add a new vendor format? See the 3-file checklist in [`docs/reader-guide.md`](docs/reader-guide.md).
 
 ### Deterministic Processing & Rendering
 
-| Domain | Implemented Capabilities (v0.1) | Verification & Accuracy Notes |
+| Domain | Implemented Capabilities (v0.3) | Verification & Accuracy Notes |
 | :--- | :--- | :--- |
 | **Spectral Units** | `nm` ↔ `um` ↔ `cm-1` ↔ `eV` ↔ `THz` (incl. Raman shift with `--excitation-nm`); `%T` ↔ `T` ↔ `Abs`, `%R` ↔ `R` | Exact CODATA 2018/2022 SI constants (`hc/e = 1239.841984332 eV·nm`); monotonic re-sort with aligned Y & baseline |
 | **Baseline** | ALS (Eilers & Boelens), AirPLS, Iteratively Reweighted Polynomial | Sparse $O(N)$ banded solver (`scipy.sparse.linalg.spsolve`); $>95\%$ RMSE recovery on synthetic baselines |
@@ -80,7 +81,9 @@ Lumio is built on four non-negotiable engineering principles:
 | **Peak Fitting** | Peak detection + Gaussian, Lorentzian, and Voigt nonlinear least-squares | Inter-peak valley window clipping; conservative fallback (`model="none"` + warning) on non-convergence |
 | **Colorimetry** | CIE 1931 2° $(x, y)$, CIE 1976 $(u', v')$, Planckian CCT & $\Delta uv$, $\lambda_p$, $\lambda_c$, $\lambda_d$ | Verified against CIE D65 illuminant ($x = 0.3127 \pm 0.001$, $y = 0.3290 \pm 0.001$, $\text{CCT} = 6504 \pm 30\,\text{K}$) |
 | **Bandgap** | Tauc plot optical bandgap $E_g$ (`direct_allowed`, `indirect_allowed`) | Automatic rising-edge linear regression + $R^2$ & energy fit window |
-| **Rendering** | Full & AI-bounded JSON, Markdown reports, LaTeX `booktabs` tables, pure-vector SVG (+ optional `[plot]` PNG/PDF) | Validated XML SVG with zero `matplotlib` requirement |
+| **2D Laser Beam** | Rotated 2D elliptical Gaussian fit ($1/e^2$ diameter, FWHM, ellipticity, angle) | Sub-1% width recovery on synthetic rotated Gaussian beams; optional `pixel_size_um` calibration |
+| **Thin-Film TMM** | Exact $2\times 2$ Fresnel Transfer-Matrix Method (s/p/unpolarized, oblique) + thickness fit | Verified against bare Fresnel limit, lossless $R+T=1$, quarter-wave AR zero, and $<1\%$ thickness recovery |
+| **Rendering** | Full & AI-bounded JSON, Markdown reports, LaTeX `booktabs` tables, pure-vector SVG (1D & 2D heatmaps) | Validated XML SVG with zero `matplotlib` requirement |
 
 ---
 
@@ -104,9 +107,9 @@ uv pip install -e ".[dev,test]"
 | Extra | Packages | Purpose |
 | :--- | :--- | :--- |
 | `[plot]` | `matplotlib>=3.8` | Optional raster PNG / PDF figure export (pure SVG works without this) |
-| `[webui]` | `fastapi`, `uvicorn`, `python-multipart` | Offline interactive local WebUI *(v0.2)* |
-| `[mcp]` | `mcp>=1.0` | Stdio MCP server for AI agents *(v0.3)* |
-| `[imaging]` | `pillow`, `tifffile` | 2D laser beam profile image readers *(v0.2)* |
+| `[webui]` | `fastapi`, `uvicorn`, `python-multipart` | Offline interactive local WebUI (`lumio webui`) |
+| `[mcp]` | `mcp>=1.0` | Stdio MCP server for AI agents (`lumio mcp`) |
+| `[imaging]` | `pillow`, `tifffile` | 2D laser beam profile image readers (`.png`, `.tiff`) |
 | `[dev,test]` | `ruff`, `pytest` | Linting, formatting, and unit / physics regression tests |
 
 </details>
@@ -136,6 +139,12 @@ lumio parse samples/led_ocean.txt --baseline als --peaks --cie --summary-only --
 
 # Exact CODATA format & physical unit conversion (.spc -> .csv in eV)
 lumio convert samples/ftir_sample.spc -o ftir_ev.csv --x-unit eV
+
+# Launch offline local interactive WebUI (requires lumio[webui])
+lumio webui --host 127.0.0.1 --port 7860
+
+# Start stdio MCP server for AI agents (requires lumio[mcp])
+lumio mcp
 ```
 
 <details>
@@ -231,8 +240,8 @@ flowchart LR
 ## Roadmap
 
 - [x] **v0.1 — Core MVP**: `OpticsIR` v1.0, `ocean_optics` / `jcamp` / `spc` / `delimited` readers, CODATA unit conversions, ALS / AirPLS / Poly baseline, Savitzky-Golay / Gaussian smooth, Gaussian / Lorentzian / Voigt peak fitting, CIE 1931 + Planckian CCT, Tauc optical bandgap, JSON / Markdown / LaTeX / pure-SVG renderers, Python SDK & Typer CLI.
-- [ ] **v0.2 — Interactive & 2D Beam**: Offline local WebUI (`lumio webui`) with interactive spectrum viewer & one-click exports; 2D laser beam profile reader (`.png`/`.tiff`) and 2D Gaussian $1/e^2$ width & ellipticity fitting.
-- [ ] **v0.3 — Agent & Ecosystem**: Stdio MCP server (`lumio mcp`) with bounded agent tools; Renishaw `.wdf` and Thermo `.spa` readers; thin-film TMM fitting.
+- [x] **v0.2 — Interactive & 2D Beam**: Offline local WebUI (`lumio webui`) with interactive spectrum viewer & one-click exports; 2D laser beam profile reader (`.png`/`.tiff`) and 2D Gaussian $1/e^2$ width & ellipticity fitting.
+- [x] **v0.3 — Agent & Ecosystem**: Stdio MCP server (`lumio mcp`) with bounded agent tools; Renishaw `.wdf` and Thermo `.spa` readers; thin-film TMM solver & thickness fitting.
 
 ---
 
@@ -272,7 +281,7 @@ If Lumio supports your laboratory workflow or scientific publication, you can ci
   title   = {Lumio: Local-first parsing and deterministic analysis infrastructure for spectroscopic and optoelectronic data},
   author  = {Lumio Contributors},
   year    = {2026},
-  version = {0.1.0},
+  version = {0.3.0},
   url     = {https://github.com/thanatosmoe/Lumio},
   license = {Apache-2.0}
 }
