@@ -1,15 +1,15 @@
 <div align="center">
 
 <p>
-  <img src="docs/assets/logo.png" alt="Lumio" width="320">
+  <img src="https://raw.githubusercontent.com/thanatosmoe/Lumio/main/docs/assets/logo.png" alt="Lumio" width="320">
 </p>
 
 **Local-first, open-source parsing and deterministic physics analysis for optoelectronic & spectroscopic data.**
 
 <p>
+  <a href="https://pypi.org/project/lumio-optics/"><img src="https://img.shields.io/pypi/v/lumio-optics?style=flat-square&color=2563eb&label=PyPI" alt="PyPI"></a>
   <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.11+"></a>
-  <a href="#license"><img src="https://img.shields.io/badge/license-Apache--2.0-22c55e?style=flat-square" alt="License Apache-2.0"></a>
-  <a href="#roadmap"><img src="https://img.shields.io/badge/version-v0.4.0-2563eb?style=flat-square" alt="Version v0.4.0"></a>
+  <a href="https://github.com/thanatosmoe/Lumio/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-22c55e?style=flat-square" alt="License Apache-2.0"></a>
   <a href="https://docs.astral.sh/ruff/"><img src="https://img.shields.io/badge/code%20style-ruff-d7ff64?style=flat-square&logo=ruff&logoColor=black" alt="Code style: Ruff"></a>
   <a href="#why-lumio"><img src="https://img.shields.io/badge/privacy-local--first%20%7C%20zero%20telemetry-0f172a?style=flat-square" alt="Local-First"></a>
 </p>
@@ -36,7 +36,7 @@
 **Lumio** transforms fragmented laboratory and factory instrument files (UV-Vis-NIR, PL/LED emission, Raman, FTIR, thin-film transmittance/reflectance) into a single validated, provenance-tracked, AI-ready intermediate representation (**`OpticsIR` v1.0**). From `OpticsIR`, Lumio runs mathematically auditable physics pipelines and exports Markdown lab reports, publication-ready LaTeX `booktabs` tables, pure-vector SVG plots, and bounded JSON summaries.
 
 <p align="center">
-  <img src="docs/assets/webui_demo.png" alt="Lumio v0.4 offline local WebUI showing interactive LED spectrum plot, Gaussian peaks, CIE 1931 horseshoe diagram, and CRI Ra/R9 cards" width="880">
+  <img src="https://raw.githubusercontent.com/thanatosmoe/Lumio/main/docs/assets/webui_demo.png" alt="Lumio v0.4 offline local WebUI showing interactive LED spectrum plot, Gaussian peaks, CIE 1931 horseshoe diagram, and CRI Ra/R9 cards" width="880">
   <br>
   <sub><strong>Lumio Local Offline WebUI</strong> (<code>lumio webui</code>) — drag-and-drop 1D/2D analysis, multi-spectrum overlay, CIE 1931 chromaticity diagram, CRI Ra/R9, and one-click export.</sub>
 </p>
@@ -44,7 +44,7 @@
 <details>
 <summary><strong>Pure-SVG CLI output example (zero <code>matplotlib</code> required)</strong></summary>
 <p align="center">
-  <img src="docs/assets/led_demo.svg" alt="Lumio pure-SVG output for a phosphor-converted white LED spectrum with ALS baseline, Gaussian peak fitting, and CIE 1931 CCT badge" width="820">
+  <img src="https://raw.githubusercontent.com/thanatosmoe/Lumio/main/docs/assets/led_demo.svg" alt="Lumio pure-SVG output for a phosphor-converted white LED spectrum with ALS baseline, Gaussian peak fitting, and CIE 1931 CCT badge" width="820">
   <br>
   <sub>Generated directly with <code>lumio parse samples/led_ocean.txt --baseline als --peaks --cie -o docs/assets/led_demo.svg</code>.</sub>
 </p>
@@ -99,16 +99,26 @@ Lumio is built on four non-negotiable engineering principles:
 
 ## Installation
 
-Lumio requires **Python 3.11+**. We recommend [`uv`](https://docs.astral.sh/uv/) for fast, reproducible environments:
+Lumio requires **Python 3.11+**. Install directly from PyPI as `lumio-optics` (the Python module is `import lumio` and the CLI command is `lumio`):
 
 ```bash
-# Clone the repository
+# Core CLI & Python SDK (numpy, scipy, pydantic, typer)
+pip install lumio-optics
+
+# With offline local WebUI & 2D laser beam imaging support
+pip install "lumio-optics[webui,imaging]"
+
+# Or with uv (fast, reproducible environments)
+uv pip install "lumio-optics[webui,imaging]"
+```
+
+For local development from source:
+
+```bash
 git clone https://github.com/thanatosmoe/Lumio.git
 cd Lumio
-
-# Create a virtual environment and install editable with dev & test extras
 uv venv .venv
-uv pip install -e ".[dev,test]"
+uv pip install -e ".[dev,test,webui,mcp,imaging]"
 ```
 
 <details>
@@ -153,10 +163,10 @@ lumio compare sample_a.txt sample_b.txt --normalize max --peaks --cie -o overlay
 # Exact CODATA format & physical unit conversion (.spc -> .csv in eV)
 lumio convert samples/ftir_sample.spc -o ftir_ev.csv --x-unit eV
 
-# Launch offline local interactive WebUI (requires lumio[webui])
+# Launch offline local interactive WebUI (requires lumio-optics[webui])
 lumio webui --host 127.0.0.1 --port 7860
 
-# Start stdio MCP server for AI agents (requires lumio[mcp])
+# Start stdio MCP server for AI agents (requires lumio-optics[mcp])
 lumio mcp
 ```
 
@@ -311,7 +321,7 @@ If Lumio supports your laboratory workflow or scientific publication, you can ci
   title   = {Lumio: Local-first parsing and deterministic analysis infrastructure for spectroscopic and optoelectronic data},
   author  = {Lumio Contributors},
   year    = {2026},
-  version = {0.4.0},
+  version = {0.4.1},
   url     = {https://github.com/thanatosmoe/Lumio},
   license = {Apache-2.0}
 }

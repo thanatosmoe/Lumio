@@ -692,7 +692,7 @@ def save_matplotlib_figure(ir: OpticsIR, output_path: Path | str, *, dpi: int = 
     except ImportError as exc:
         raise DependencyMissingError(
             "Matplotlib is required for raster PNG/PDF export.",
-            hint='Install the optional plot extra: uv pip install "lumio[plot]"',
+            hint='Install the optional plot extra: pip install "lumio-optics[plot]"',
         ) from exc
 
     sig = ir.active_signal

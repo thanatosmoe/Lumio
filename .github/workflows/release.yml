@@ -1,0 +1,153 @@
+name: Release & Publish to PyPI
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      publish_pypi:
+        description: "Publish built distributions to PyPI (requires Trusted Publisher)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-verify:
+    name: Build, Verify & Smoke Test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
+
+      - name: Set up Python 3.12
+        run: uv python install 3.12
+
+      - name: Verify package version consistency
+        shell: bash
+        run: |
+          uv run --python 3.12 python -c "
+          import os, tomllib
+          from pathlib import Path
+          import lumio
+          pyproj = tomllib.loads(Path('pyproject.toml').read_text(encoding='utf-8'))
+          pkg_ver = pyproj['project']['version']
+          assert pkg_ver == lumio.__version__, f'Version mismatch: pyproject={pkg_ver} vs lumio={lumio.__version__}'
+          ref_type = os.environ.get('GITHUB_REF_TYPE', '')
+          ref_name = os.environ.get('GITHUB_REF_NAME', '')
+          if ref_type == 'tag':
+              assert ref_name == f'v{pkg_ver}', f'Tag {ref_name} does not match pyproject version v{pkg_ver}'
+          print(f'Verified version consistency: {pyproj[\"project\"][\"name\"]}=={pkg_ver}')
+          "
+
+      - name: Install test & dev dependencies
+        run: |
+          uv venv --python 3.12 .venv
+          uv pip install -e ".[dev,test,webui,mcp,imaging]"
+
+      - name: Lint & format check
+        run: |
+          uv run --no-sync ruff check lumio tests
+          uv run --no-sync ruff format --check lumio tests
+
+      - name: Run full test suite
+        run: uv run --no-sync pytest -q
+
+      - name: Build sdist and wheel
+        run: uv build --out-dir dist
+
+      - name: Audit distribution metadata and contents
+        run: |
+          uvx twine check --strict dist/*
+          uv run --no-sync python -c "
+          import tarfile, zipfile
+          from pathlib import Path
+
+          wheels = list(Path('dist').glob('*.whl'))
+          sdists = list(Path('dist').glob('*.tar.gz'))
+          assert len(wheels) == 1 and len(sdists) == 1, f'Expected 1 wheel & 1 sdist, got {wheels}, {sdists}'
+
+          with zipfile.ZipFile(wheels[0]) as zf:
+              names = zf.namelist()
+              assert 'lumio/webui/static/index.html' in names, 'Missing WebUI static asset in wheel'
+              assert not any('AGENTS.md' in n or 'architecture.md' in n for n in names), 'Private file leaked into wheel'
+
+          with tarfile.open(sdists[0], 'r:gz') as tf:
+              names = tf.getnames()
+              assert not any('AGENTS.md' in n or 'architecture.md' in n for n in names), 'Private file leaked into sdist'
+          print('Wheel & sdist hygiene check passed.')
+          "
+
+      - name: Smoke-test installed wheel in isolated venv
+        run: |
+          uv venv --python 3.12 /tmp/smoke-venv
+          uv pip install --python /tmp/smoke-venv/bin/python dist/*.whl
+          /tmp/smoke-venv/bin/lumio --version
+          /tmp/smoke-venv/bin/lumio readers
+          /tmp/smoke-venv/bin/python -c "import sys, lumio; assert 'matplotlib' not in sys.modules and 'typer' not in sys.modules"
+
+      - name: Upload release distributions
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-dists
+          path: dist/
+
+  publish-pypi:
+    name: Publish to PyPI (OIDC)
+    needs: build-and-verify
+    if: >-
+      (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
+      (github.event_name == 'workflow_dispatch' && inputs.publish_pypi == true)
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/lumio-optics
+    permissions:
+      id-token: write
+
+    steps:
+      - name: Download release distributions
+        uses: actions/download-artifact@v4
+        with:
+          name: release-dists
+          path: dist/
+
+      - name: Publish package to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+
+  github-release:
+    name: Create GitHub Release
+    needs: build-and-verify
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download release distributions
+        uses: actions/download-artifact@v4
+        with:
+          name: release-dists
+          path: dist/
+
+      - name: Create or upload to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" dist/* --clobber
+          else
+            gh release create "$TAG_NAME" dist/* \
+              --title "Lumio $TAG_NAME" \
+              --generate-notes
+          fi

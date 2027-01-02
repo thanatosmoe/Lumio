@@ -432,7 +432,7 @@ def cmd_webui(
         _fail(
             DependencyMissingError(
                 f"Optional [webui] dependencies are not installed ({exc}).",
-                hint='Install the webui extra: uv pip install "lumio[webui]"',
+                hint='Install the webui extra: pip install "lumio-optics[webui]"',
             )
         )
     typer.echo(f"Starting Lumio Local WebUI at http://{host}:{port}")
@@ -448,7 +448,7 @@ def cmd_mcp() -> None:
         _fail(
             DependencyMissingError(
                 f"Optional [mcp] dependency is not installed ({exc}).",
-                hint='Install the mcp extra: uv pip install "lumio[mcp]"',
+                hint='Install the mcp extra: pip install "lumio-optics[mcp]"',
             )
         )
     run_mcp_stdio()

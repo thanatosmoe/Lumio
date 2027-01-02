@@ -4,26 +4,29 @@ Lumio requires **Python 3.11+**. We recommend [`uv`](https://docs.astral.sh/uv/)
 
 ## Installation
 
+=== "pip (PyPI)"
+
+    ```bash
+    # Core CLI & Python SDK (imports as `lumio`)
+    pip install lumio-optics
+
+    # With local offline WebUI & 2D laser beam imaging
+    pip install "lumio-optics[webui,imaging]"
+    ```
+
 === "uv (Recommended)"
+
+    ```bash
+    uv pip install "lumio-optics[webui,mcp,imaging]"
+    ```
+
+=== "From Source"
 
     ```bash
     git clone https://github.com/thanatosmoe/Lumio.git
     cd Lumio
     uv venv .venv
-    uv pip install -e "."
-    ```
-
-=== "All Optional Extras"
-
-    ```bash
-    # Includes WebUI, stdio MCP server, 2D beam imaging, and dev/test tools
     uv pip install -e ".[webui,mcp,imaging,dev,test]"
-    ```
-
-=== "pip"
-
-    ```bash
-    pip install -e ".[webui,imaging]"
     ```
 
 ### Optional Extras

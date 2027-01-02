@@ -137,7 +137,7 @@ class BeamImageReader:
         except ImportError as exc:
             raise DependencyMissingError(
                 "Pillow (or tifffile) is required to read 2D laser beam profile images.",
-                hint='Install the imaging extra: uv pip install "lumio[imaging]"',
+                hint='Install the imaging extra: pip install "lumio-optics[imaging]"',
             ) from exc
 
         try:

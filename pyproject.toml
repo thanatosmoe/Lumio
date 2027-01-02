@@ -1,10 +1,10 @@
 [build-system]
-requires = ["hatchling>=1.24"]
+requires = ["hatchling>=1.24,<1.30"]
 build-backend = "hatchling.build"
 
 [project]
-name = "lumio"
-version = "0.4.0"
+name = "lumio-optics"
+version = "0.4.1"
 description = "Local-first, open-source parsing and deterministic analysis infrastructure for optoelectronic and spectroscopic measurement data."
 readme = "README.md"
 license = { text = "Apache-2.0" }
@@ -54,12 +54,23 @@ Homepage = "https://github.com/thanatosmoe/Lumio"
 Repository = "https://github.com/thanatosmoe/Lumio"
 Issues = "https://github.com/thanatosmoe/Lumio/issues"
 Documentation = "https://thanatosmoe.github.io/Lumio/"
+Changelog = "https://github.com/thanatosmoe/Lumio/releases"
 
 [project.scripts]
 lumio = "lumio.cli.main:app"
 
 [tool.hatch.build.targets.wheel]
 packages = ["lumio"]
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "/lumio",
+    "/tests",
+    "/samples",
+    "/README.md",
+    "/LICENSE",
+    "/pyproject.toml",
+]
 
 [tool.ruff]
 target-version = "py311"

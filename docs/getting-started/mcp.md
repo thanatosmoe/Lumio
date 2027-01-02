@@ -8,7 +8,7 @@ Lumio includes a local **Model Context Protocol (MCP)** stdio server (`lumio mcp
 ## Installation
 
 ```bash
-uv pip install -e ".[mcp]"
+pip install "lumio-optics[mcp]"
 ```
 
 Lumio's MCP server supports both `mcp` 1.x (`FastMCP`) and `mcp` 2.x (`MCPServer`).

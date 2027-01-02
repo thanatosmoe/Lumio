@@ -7,7 +7,7 @@ Lumio ships a self-contained, offline-capable local WebUI powered by FastAPI and
 ## Launching the WebUI
 
 ```bash
-uv pip install -e ".[webui,imaging]"
+pip install "lumio-optics[webui,imaging]"
 lumio webui --host 127.0.0.1 --port 7860
 ```
 

@@ -26,7 +26,7 @@ hide:
 
   <div class="lumio-install-pill">
     <span class="prompt">$</span>
-    <code>uv pip install -e ".[webui,imaging]" &amp;&amp; lumio webui</code>
+    <code>pip install "lumio-optics[webui,imaging]" &amp;&amp; lumio webui</code>
   </div>
 
   <div class="lumio-window">

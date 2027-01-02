@@ -7,9 +7,9 @@
 **面向光电与光谱测量数据的本地优先、开源解析与确定性物理分析基础设施。**
 
 <p>
+  <a href="https://pypi.org/project/lumio-optics/"><img src="https://img.shields.io/pypi/v/lumio-optics?style=flat-square&color=2563eb&label=PyPI" alt="PyPI"></a>
   <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.11+"></a>
   <a href="#开源协议"><img src="https://img.shields.io/badge/license-Apache--2.0-22c55e?style=flat-square" alt="License Apache-2.0"></a>
-  <a href="#路线图"><img src="https://img.shields.io/badge/version-v0.4.0-2563eb?style=flat-square" alt="Version v0.4.0"></a>
   <a href="https://docs.astral.sh/ruff/"><img src="https://img.shields.io/badge/code%20style-ruff-d7ff64?style=flat-square&logo=ruff&logoColor=black" alt="Code style: Ruff"></a>
   <a href="#为什么选择-lumio"><img src="https://img.shields.io/badge/privacy-local--first%20%7C%20zero%20telemetry-0f172a?style=flat-square" alt="Local-First"></a>
 </p>
@@ -99,16 +99,26 @@ Lumio 坚持四项不可妥协的工程边界：
 
 ## 安装
 
-Lumio 需要 **Python 3.11+**，推荐使用 [`uv`](https://docs.astral.sh/uv/) 进行环境管理：
+Lumio 需要 **Python 3.11+**，可通过 PyPI 直接安装 `lumio-optics`（导入模块名仍为 `import lumio`，命令行入口仍为 `lumio`）：
 
 ```bash
-# 克隆仓库
+# 核心 CLI 与 Python SDK（仅依赖 numpy、scipy、pydantic、typer）
+pip install lumio-optics
+
+# 包含离线本地 WebUI 与 2D 激光光斑图像解析
+pip install "lumio-optics[webui,imaging]"
+
+# 或使用 uv 安装
+uv pip install "lumio-optics[webui,imaging]"
+```
+
+从源码本地开发安装：
+
+```bash
 git clone https://github.com/thanatosmoe/Lumio.git
 cd Lumio
-
-# 创建虚拟环境并安装开发与测试依赖
 uv venv .venv
-uv pip install -e ".[dev,test]"
+uv pip install -e ".[dev,test,webui,mcp,imaging]"
 ```
 
 <details>
@@ -153,10 +163,10 @@ lumio compare sample_a.txt sample_b.txt --normalize max --peaks --cie -o overlay
 # 精确 CODATA 物理单位与格式转换（.spc -> eV 横轴 .csv）
 lumio convert samples/ftir_sample.spc -o ftir_ev.csv --x-unit eV
 
-# 启动离线本地交互 WebUI（需安装 lumio[webui]）
+# 启动离线本地交互 WebUI（需安装 lumio-optics[webui]）
 lumio webui --host 127.0.0.1 --port 7860
 
-# 启动面向 AI Agent 的 stdio MCP 服务（需安装 lumio[mcp]）
+# 启动面向 AI Agent 的 stdio MCP 服务（需安装 lumio-optics[mcp]）
 lumio mcp
 ```
 
@@ -311,7 +321,7 @@ uv run python -c "import sys, lumio; assert 'matplotlib' not in sys.modules and 
   title   = {Lumio: Local-first parsing and deterministic analysis infrastructure for spectroscopic and optoelectronic data},
   author  = {Lumio Contributors},
   year    = {2026},
-  version = {0.4.0},
+  version = {0.4.1},
   url     = {https://github.com/thanatosmoe/Lumio},
   license = {Apache-2.0}
 }
