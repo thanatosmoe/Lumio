@@ -3,6 +3,23 @@
 All notable changes to **Lumio** (`lumio-optics`) are documented in this file.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.5.1] — 2026-01-02
+
+### Fixed
+- **JCAMP-DX SQZ Decoding**: Fixed ASDF detection regex so SQZ rows containing only `E`/`e` digits (`+5`/`-5`) decode accurately without breaking AFFN scientific notation.
+- **Strict Unit Integrity (No Silent Guessing)**: `BrukerOpusReader` (unknown/missing `DXU`) and `RenishawWdfReader` (omitted `YLST` or unknown Y unit code) now mark `unit="unknown"` and emit `DiagnosticWarning` instead of silently defaulting to `"cm-1"` / `"counts"`.
+- **Malformed-File Hardening**: Guarded legacy SPC `0x4D` exponent overflow (`MalformedFileError`), tightened OPUS parameter type and data-block bounds checks, and routed `AgilentCaryReader` through `decode_text()` to reject binary NUL bytes cleanly.
+- **NumPy 1.26 & 2.x Compatibility**: Added a shared `trapezoid_integral()` helper so `colorimetry` and `normalize` run cleanly on both NumPy 1.26 and NumPy 2.x.
+- **1D Modality & Optimizer Guards**: All 1D processing stages now raise typed `AnalysisNotApplicableError` on 2D beam images; `deconvolve_peaks` and `fit_thin_film_thickness(..., fit_cauchy=True)` enforce safe initial-guess bounds and convergence/finiteness checks; `thin_film_fit_cauchy=True` now triggers pipeline execution cleanly.
+- **LaTeX Escaping & Raw Overlay**: Replaced sequential LaTeX `.replace()` with single-pass `escape_latex()` (preventing backslash double-escaping) and reused it in batch comparison tables; SVG and WebUI raw overlays now check Y-axis unit/label consistency so normalized spectra are not squashed.
+- **Structured Multi-Surface Errors**: Invalid CLI, WebUI, and MCP parameters (including half-specified ROI bounds) now return structured `LumioError` responses (CLI exit code 1, WebUI HTTP 422 JSON, MCP `{"error": ...}`) instead of unhandled exceptions.
+- **Release Hygiene**: Added `review.md` to `.github/workflows/release.yml` wheel/sdist leak assertions.
+
+### Verified
+- Expanded test suite to **65 passing unit, reader, surface, and analytical physics regression tests**.
+
+---
+
 ## [0.5.0] — 2026-01-02
 
 ### Added

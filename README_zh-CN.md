@@ -240,7 +240,7 @@ flowchart LR
   title   = {Lumio: Local-first parsing and deterministic analysis infrastructure for spectroscopic and optoelectronic data},
   author  = {Lumio Contributors},
   year    = {2026},
-  version = {0.5.0},
+  version = {0.5.1},
   url     = {https://github.com/thanatosmoe/Lumio},
   license = {Apache-2.0}
 }
