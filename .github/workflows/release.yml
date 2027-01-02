@@ -29,10 +29,15 @@ jobs:
       - name: Set up Python 3.12
         run: uv python install 3.12
 
+      - name: Install test & dev dependencies
+        run: |
+          uv venv --clear --python 3.12 .venv
+          uv pip install -e ".[dev,test,webui,mcp,imaging]"
+
       - name: Verify package version consistency
         shell: bash
         run: |
-          uv run --python 3.12 python -c "
+          uv run --no-sync python -c "
           import os, tomllib
           from pathlib import Path
           import lumio
@@ -45,11 +50,6 @@ jobs:
               assert ref_name == f'v{pkg_ver}', f'Tag {ref_name} does not match pyproject version v{pkg_ver}'
           print(f'Verified version consistency: {pyproj[\"project\"][\"name\"]}=={pkg_ver}')
           "
-
-      - name: Install test & dev dependencies
-        run: |
-          uv venv --python 3.12 .venv
-          uv pip install -e ".[dev,test,webui,mcp,imaging]"
 
       - name: Lint & format check
         run: |
