@@ -26,7 +26,6 @@
   <a href="#installation">Installation</a> ·
   <a href="#quickstart">Quickstart</a> ·
   <a href="#architecture">Architecture</a> ·
-  <a href="#roadmap">Roadmap</a> ·
   <a href="#contributing">Contributing</a>
 </p>
 
@@ -276,15 +275,6 @@ flowchart LR
 - **Strict One-Way Dependency Flow**: `schema → readers → processing → render → api → cli / webui / mcp`
 - **Immutable Raw Data**: `OpticsIR.raw` is a frozen `SignalSeries`; every processor returns a new copy and appends a `ProvenanceStep`.
 - **Zero Side-Effect Imports**: `import lumio` never imports `matplotlib`, `fastapi`, `mcp`, `PIL`, `torch`, or `typer`.
-
----
-
-## Roadmap
-
-- [x] **v0.1 — Core MVP**: `OpticsIR` v1.0, `ocean_optics` / `jcamp` / `spc` / `delimited` readers, CODATA unit conversions, ALS / AirPLS / Poly baseline, Savitzky-Golay / Gaussian smooth, Gaussian / Lorentzian / Voigt peak fitting, CIE 1931 + Planckian CCT, Tauc optical bandgap, JSON / Markdown / LaTeX / pure-SVG renderers, Python SDK & Typer CLI.
-- [x] **v0.2 — Interactive & 2D Beam**: Offline local WebUI (`lumio webui`) with interactive spectrum viewer & one-click exports; 2D laser beam profile reader (`.png`/`.tiff`) and 2D Gaussian $1/e^2$ width & ellipticity fitting.
-- [x] **v0.3 — Agent & Ecosystem**: Stdio MCP server (`lumio mcp`) with bounded agent tools; Renishaw `.wdf` and Thermo `.spa` readers; thin-film TMM solver & thickness fitting.
-- [x] **v0.4 — Batch Comparison, CRI & Real-World Hardening**: Multi-spectrum `compare()` overlay & tables, CIE 13.3 CRI ($R_a$ / $R_9$), CIE 1931 chromaticity horseshoe SVG, intensity normalization, JCAMP-DX ASDF compressed & legacy `0x4D` SPC & European-decimal Ocean Optics support, and full-featured WebUI.
 
 ---
 

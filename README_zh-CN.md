@@ -26,7 +26,6 @@
   <a href="#安装">安装</a> ·
   <a href="#快速上手">快速上手</a> ·
   <a href="#系统架构">系统架构</a> ·
-  <a href="#路线图">路线图</a> ·
   <a href="#参与贡献">参与贡献</a>
 </p>
 
@@ -276,15 +275,6 @@ flowchart LR
 - **单向依赖层次**：`schema → readers → processing → render → api → cli / webui / mcp`
 - **原始数据不可变**：`OpticsIR.raw` 为冻结对象，任何处理算子均返回新实例并记录 `ProvenanceStep`。
 - **延迟导入保障**：`import lumio` 绝不触发 `matplotlib`、`fastapi`、`mcp`、`PIL`、`torch` 或 `typer` 加载。
-
----
-
-## 路线图
-
-- [x] **v0.1 — 核心 MVP**：`OpticsIR` v1.0、`ocean_optics` / `jcamp` / `spc` / `delimited` 解析器、CODATA 单位换算、ALS / AirPLS / 多项式基线、Savitzky-Golay / 高斯平滑、高斯 / 洛伦兹 / Voigt 谱峰拟合、CIE 1931 + 普朗克 CCT、Tauc 带隙、JSON / Markdown / LaTeX / 纯 SVG 渲染、Python SDK 与 Typer CLI。
-- [x] **v0.2 — 交互界面与 2D 光斑**：离线本地 WebUI（`lumio webui`）交互看图与一键导出；2D 激光光斑读取（`.png`/`.tiff`）与二维高斯 $1/e^2$ 光斑宽度及椭圆度拟合。
-- [x] **v0.3 — Agent 与生态扩展**：面向 AI Agent 的 stdio MCP 服务（`lumio mcp`）；Renishaw `.wdf` 与 Thermo `.spa` 解析器；薄膜传输矩阵（TMM）求解与膜厚拟合。
-- [x] **v0.4 — 批量对比、CRI 显色指数与实测兼容加固**：多谱线 `compare()` 同图叠加与汇总表、CIE 13.3 显色指数（$R_a$ / $R_9$）、CIE 1931 马蹄图 SVG、强度归一化、JCAMP-DX ASDF 压缩 / 旧版 `0x4D` SPC / 欧洲逗号 Ocean Optics 兼容、以及全参数 WebUI 升级。
 
 ---
 
