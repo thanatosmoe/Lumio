@@ -21,8 +21,8 @@ Add the following entry to your MCP client configuration (e.g., Claude Desktop `
 {
   "mcpServers": {
     "lumio": {
-      "command": "uv",
-      "args": ["run", "--no-sync", "--directory", "/path/to/Lumio", "lumio", "mcp"]
+      "command": "uvx",
+      "args": ["--from", "lumio-optics[mcp]", "lumio", "mcp"]
     }
   }
 }
