@@ -144,8 +144,37 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG_NAME: ${{ github.ref_name }}
         run: |
+          python3 - <<'PY'
+          import os, re
+          from pathlib import Path
+
+          tag = os.environ["TAG_NAME"]
+          ver = tag.lstrip("v")
+          changelog = Path("CHANGELOG.md")
+          notes = ""
+          if changelog.exists():
+              text = changelog.read_text(encoding="utf-8")
+              m = re.search(rf"(?ms)^## \[{re.escape(ver)}\][^\n]*\n(.*?)(?=^## \[|\Z)", text)
+              if m:
+                  section = m.group(1).strip().rstrip("-").strip()
+                  notes = (
+                      f"## Lumio {tag}\n\n"
+                      f"{section}\n\n"
+                      f"### Installation\n"
+                      f"```bash\n"
+                      f"pip install -U lumio-optics\n"
+                      f'pip install -U "lumio-optics[webui,imaging]"\n'
+                      f"```\n"
+                  )
+          Path("/tmp/release_notes.md").write_text(notes, encoding="utf-8")
+          PY
+
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
             gh release upload "$TAG_NAME" dist/* --clobber
+          elif [ -s /tmp/release_notes.md ]; then
+            gh release create "$TAG_NAME" dist/* \
+              --title "Lumio $TAG_NAME" \
+              --notes-file /tmp/release_notes.md
           else
             gh release create "$TAG_NAME" dist/* \
               --title "Lumio $TAG_NAME" \
