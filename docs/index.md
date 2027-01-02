@@ -24,7 +24,7 @@ hide:
     <a class="lumio-btn lumio-btn-secondary" href="https://github.com/thanatosmoe/Lumio">GitHub</a>
   </div>
 
-  <div class="lumio-install-pill">
+  <div class="lumio-install-pill notranslate" translate="no">
     <span class="prompt">$</span>
     <code>pip install "lumio-optics[webui,imaging]" &amp;&amp; lumio webui</code>
   </div>
@@ -52,39 +52,39 @@ hide:
 
   <div class="lumio-bento">
     <div class="lumio-card">
-      <div class="lumio-card-icon">λ</div>
-      <h3>Exact CODATA Physics</h3>
-      <p>Lossless <code>nm ↔ um ↔ cm-1 ↔ eV ↔ THz</code> conversions, sparse O(N) ALS/AirPLS baselines, and valley-clipped Gaussian, Lorentzian, and Voigt peak fits.</p>
+      <div class="lumio-card-icon notranslate" translate="no">λ</div>
+      <h3>Exact CODATA &amp; Deconvolution</h3>
+      <p>Lossless <code translate="no">nm ↔ um ↔ cm-1 ↔ eV ↔ THz</code> conversions, sparse O(N) ALS/AirPLS baselines, and global Gaussian, Lorentzian, and Voigt multi-peak deconvolution.</p>
     </div>
 
     <div class="lumio-card">
-      <div class="lumio-card-icon">CIE</div>
-      <h3>Colorimetry &amp; CRI (Ra / R9)</h3>
-      <p>CIE 1931 2° <code>(x, y)</code>, exact Planckian CCT &amp; Δuv, CIE 13.3 CRI (<code>Ra = 99.97</code> on D65), and standalone vector CIE horseshoe diagrams.</p>
+      <div class="lumio-card-icon notranslate" translate="no">CIE</div>
+      <h3>Colorimetry, CRI &amp; LER</h3>
+      <p>CIE 1931 2° <code translate="no">(x, y)</code>, exact Planckian CCT &amp; Δuv, CIE 13.3 CRI (<code translate="no">Ra = 99.97</code> on D65), LER (lm/W), purity, and standalone vector CIE horseshoe diagrams.</p>
     </div>
 
     <div class="lumio-card">
-      <div class="lumio-card-icon">Eg</div>
+      <div class="lumio-card-icon notranslate" translate="no">Eg</div>
       <h3>Semiconductors &amp; Thin Films</h3>
-      <p>Automated Tauc plot bandgap extrapolation (direct &amp; indirect allowed) plus exact 2×2 Fresnel Transfer-Matrix Method (TMM) thickness fitting.</p>
+      <p>Automated Tauc plot bandgap extrapolation (direct &amp; indirect allowed) plus dispersive Cauchy/Sellmeier 2×2 Fresnel Transfer-Matrix Method (TMM) fitting.</p>
     </div>
 
     <div class="lumio-card">
-      <div class="lumio-card-icon">2D</div>
+      <div class="lumio-card-icon notranslate" translate="no">2D</div>
       <h3>Laser Beam Profiling</h3>
-      <p>Rotated 2D elliptical Gaussian fitting for <code>.png</code> / <code>.tiff</code> beam images—sub-1% <code>1/e²</code> diameter, FWHM, ellipticity, and μm pitch calibration.</p>
+      <p>Rotated 2D elliptical Gaussian fitting for <code translate="no">.png</code> / <code translate="no">.tiff</code> beam images—sub-1% <code translate="no">1/e²</code> diameter, FWHM, ellipticity, and μm pitch calibration.</p>
     </div>
 
     <div class="lumio-card">
-      <div class="lumio-card-icon">IR</div>
+      <div class="lumio-card-icon notranslate" translate="no">IR</div>
       <h3>Immutable OpticsIR v1.0</h3>
-      <p>Raw arrays are frozen after ingestion. Missing units are flagged explicitly with <code>DiagnosticWarning</code>, and every stage logs a <code>ProvenanceStep</code>.</p>
+      <p>Raw arrays stay frozen after ingestion—even across ROI cropping. Missing units emit <code translate="no">DiagnosticWarning</code>, and every stage logs a <code translate="no">ProvenanceStep</code>.</p>
     </div>
 
     <div class="lumio-card">
-      <div class="lumio-card-icon">UI</div>
+      <div class="lumio-card-icon notranslate" translate="no">UI</div>
       <h3>CLI · SDK · WebUI · MCP</h3>
-      <p>One execution facade powering Python scripts, Typer CLI, an air-gapped local WebUI with multi-file overlay, and a zero-stdout-pollution MCP server.</p>
+      <p>One execution facade powering Python scripts, Typer CLI, an air-gapped local WebUI with offline HTML reports, and a zero-stdout-pollution MCP server.</p>
     </div>
   </div>
 </section>
@@ -97,13 +97,15 @@ hide:
   </div>
 
   <div class="lumio-formats-strip">
-    <span class="lumio-format-pill"><code>.wdf</code> Renishaw WiRE</span>
-    <span class="lumio-format-pill"><code>.spa</code> Thermo OMNIC</span>
-    <span class="lumio-format-pill"><code>.spc</code> Galactic / Thermo (0x4B &amp; 0x4D)</span>
-    <span class="lumio-format-pill"><code>.jdx / .dx</code> JCAMP-DX &amp; ASDF</span>
-    <span class="lumio-format-pill"><code>.txt</code> Ocean Insight / OceanView</span>
-    <span class="lumio-format-pill"><code>.png / .tiff</code> 2D Laser Beam</span>
-    <span class="lumio-format-pill"><code>.csv / .tsv</code> Delimited Fallback</span>
+    <span class="lumio-format-pill"><code translate="no">.0 / .opus</code> Bruker OPUS</span>
+    <span class="lumio-format-pill"><code translate="no">.wdf</code> Renishaw WiRE</span>
+    <span class="lumio-format-pill"><code translate="no">.spa</code> Thermo OMNIC</span>
+    <span class="lumio-format-pill"><code translate="no">.spc</code> Galactic / Thermo (0x4B &amp; 0x4D)</span>
+    <span class="lumio-format-pill"><code translate="no">.jdx / .dx</code> JCAMP-DX &amp; ASDF</span>
+    <span class="lumio-format-pill"><code translate="no">.csv</code> Agilent Cary WinUV</span>
+    <span class="lumio-format-pill"><code translate="no">.txt</code> Ocean Insight / OceanView</span>
+    <span class="lumio-format-pill"><code translate="no">.png / .tiff</code> 2D Laser Beam</span>
+    <span class="lumio-format-pill"><code translate="no">.csv / .tsv</code> Delimited Fallback</span>
   </div>
 </section>
 
@@ -148,7 +150,7 @@ batch.save("out/summary.tex")
         <div class="lumio-section-eyebrow" style="text-align:left">Verified Physics Gates</div>
         <div style="font-weight:700;font-size:0.95rem;margin-bottom:0.4rem">Analytical Ground-Truth Benchmarks</div>
         <div style="font-size:0.76rem;color:var(--lumio-muted);line-height:1.55">
-          Every release passes 48 automated unit &amp; physics regression tests with zero lazy-import leakage.
+          Every release passes 55 automated unit &amp; physics regression tests with zero lazy-import leakage.
         </div>
       </div>
       <div class="lumio-stat-grid">
