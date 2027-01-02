@@ -331,7 +331,7 @@
     <aside>
       <div class="dropzone" id="dropzone">
         <strong>Drop 1 or more instrument files</strong>
-        <span>.txt · .jdx/.dx · .spc · .wdf · .spa · .csv · .png/.tiff<br/>Drop 2+ files for multi-spectrum overlay</span>
+        <span>.txt · .jdx/.dx · .spc · .wdf · .spa · .0/.opus · .csv · .png/.tiff<br/>Drop 2+ files for multi-spectrum overlay</span>
         <input type="file" id="fileInput" multiple hidden />
       </div>
 
@@ -384,6 +384,12 @@
             <label class="field">Pixel Pitch (μm)
               <input type="number" id="pixelSizeUm" step="any" placeholder="e.g. 5.5" />
             </label>
+            <label class="field">ROI X Min
+              <input type="number" id="roiXMin" step="any" placeholder="Shift+Drag plot" />
+            </label>
+            <label class="field">ROI X Max
+              <input type="number" id="roiXMax" step="any" placeholder="Shift+Drag plot" />
+            </label>
           </div>
         </details>
       </div>
@@ -415,7 +421,8 @@
           </select>
         </label>
         <label class="check"><input type="checkbox" id="peaksCheck" checked /> Detect &amp; Fit Peaks</label>
-        <label class="field">Peak Model
+        <label class="check"><input type="checkbox" id="deconvCheck" /> Global Multi-Peak Deconvolution</label>
+        <label class="field">Peak / Deconv Model
           <select id="peakModelSelect">
             <option value="gaussian">Gaussian</option>
             <option value="lorentzian">Lorentzian</option>
@@ -423,7 +430,7 @@
             <option value="none">Apex Only</option>
           </select>
         </label>
-        <label class="check"><input type="checkbox" id="cieCheck" /> CIE 1931 + CCT + CRI (Ra/R9)</label>
+        <label class="check"><input type="checkbox" id="cieCheck" /> CIE 1931 + CCT + CRI + LER</label>
         <label class="field">Tauc Bandgap
           <select id="bandgapSelect">
             <option value="none">Disabled</option>
@@ -433,8 +440,18 @@
         </label>
         <label class="check"><input type="checkbox" id="beamCheck" /> 2D Gaussian Beam Fit</label>
         <details class="adv">
-          <summary>Thin-Film TMM Fit</summary>
+          <summary>Thin-Film TMM Fit (Dispersive)</summary>
           <div class="adv-body">
+            <label class="field">Material Preset
+              <select id="thinFilmMaterial">
+                <option value="none">Custom Constant n</option>
+                <option value="SiO2">SiO2 (Sellmeier)</option>
+                <option value="TiO2">TiO2 (Cauchy)</option>
+                <option value="Si3N4">Si3N4 (Cauchy)</option>
+                <option value="BK7">BK7 (Sellmeier)</option>
+                <option value="Si">Si (Cauchy)</option>
+              </select>
+            </label>
             <label class="field">Film Index n
               <input type="number" id="thinFilmN" step="any" placeholder="e.g. 1.95" />
             </label>
@@ -461,8 +478,9 @@
         <div class="card-header">
           <h2 id="plotTitle">Interactive Optical Viewer</h2>
           <div class="toolbar">
-            <span class="readout" id="cursorReadout">Hover plot to inspect</span>
-            <button class="btn-outline" id="resetZoomBtn" type="button">Reset Zoom</button>
+            <span class="readout" id="cursorReadout">Hover to inspect · Shift+Drag for ROI</span>
+            <button class="btn-outline" id="resetZoomBtn" type="button">Reset Zoom / ROI</button>
+            <button class="btn-outline" data-export="html" type="button">Export .html</button>
             <button class="btn-outline" data-export="markdown" type="button">Export .md</button>
             <button class="btn-outline" data-export="csv" type="button">Export .csv</button>
             <button class="btn-outline" data-export="json" type="button">Export .json</button>
@@ -504,6 +522,9 @@
       lastResponse: null,
       activeTab: 'peaks',
       viewX: null,
+      roiDragStart: null,
+      roiDragCur: null,
+      lastPlotGeom: null,
     };
 
     const canvas = document.getElementById('spectrumCanvas');
@@ -554,6 +575,9 @@
       document.getElementById('baselineSelect').value = name.includes('raman') ? 'als' : 'none';
       document.getElementById('normalizeSelect').value = 'none';
       document.getElementById('peaksCheck').checked = !name.includes('bandgap') && !name.endsWith('.png') && !name.endsWith('.tiff');
+      document.getElementById('deconvCheck').checked = false;
+      document.getElementById('roiXMin').value = '';
+      document.getElementById('roiXMax').value = '';
       document.getElementById('beamCheck').checked = name.endsWith('.png') || name.endsWith('.tiff');
       runAnalysis();
     }
@@ -617,16 +641,30 @@
       if (exc) fd.append('excitation_wavelength_nm', exc);
       const pitch = document.getElementById('pixelSizeUm').value;
       if (pitch) fd.append('pixel_size_um', pitch);
+      const rMin = document.getElementById('roiXMin').value;
+      const rMax = document.getElementById('roiXMax').value;
+      if (rMin && rMax) {
+        fd.append('x_min', rMin);
+        fd.append('x_max', rMax);
+      }
       fd.append('baseline', document.getElementById('baselineSelect').value);
       fd.append('smooth', document.getElementById('smoothSelect').value);
       fd.append('normalize', document.getElementById('normalizeSelect').value);
+      const deconvOn = document.getElementById('deconvCheck').checked;
       fd.append('find_peaks', document.getElementById('peaksCheck').checked ? 'true' : 'false');
-      fd.append('peak_model', document.getElementById('peakModelSelect').value);
+      fd.append('deconvolve', deconvOn ? 'true' : 'false');
+      const pm = document.getElementById('peakModelSelect').value;
+      fd.append('peak_model', pm);
+      fd.append('deconv_model', pm === 'none' ? 'gaussian' : pm);
       fd.append('colorimetry', document.getElementById('cieCheck').checked ? 'true' : 'false');
       fd.append('bandgap', document.getElementById('bandgapSelect').value);
       fd.append('fit_beam', document.getElementById('beamCheck').checked ? 'true' : 'false');
+      const tfMat = document.getElementById('thinFilmMaterial').value;
       const tfn = document.getElementById('thinFilmN').value;
-      if (tfn) {
+      if (tfMat && tfMat !== 'none') {
+        fd.append('thin_film_material', tfMat);
+        fd.append('thin_film_n_substrate', document.getElementById('thinFilmSub').value || '1.52');
+      } else if (tfn) {
         fd.append('thin_film_n', tfn);
         fd.append('thin_film_n_substrate', document.getElementById('thinFilmSub').value || '1.52');
       }
@@ -716,13 +754,20 @@
         cards.push({ k: `X Range (${s.raw.x_axis.unit})`, v: `${s.raw.x_min.toFixed(1)}–${s.raw.x_max.toFixed(1)}` });
       }
       if (s.beam_image) cards.push({ k: 'Frame Size', v: `${s.beam_image.width}×${s.beam_image.height}` });
-      if (s.peaks && s.peaks.length) cards.push({ k: 'Fitted Peaks', v: `${s.peaks.length} (max ${s.peaks[0].center.toFixed(1)})` });
+      if (s.deconvolution) {
+        cards.push({ k: `Deconvolution (${s.deconvolution.component_count} ${s.deconvolution.model})`, v: `R² ${s.deconvolution.r_squared.toFixed(4)} (RMSE ${s.deconvolution.rmse.toPrecision(3)})` });
+      } else if (s.peaks && s.peaks.length) {
+        cards.push({ k: 'Fitted Peaks', v: `${s.peaks.length} (max ${s.peaks[0].center.toFixed(1)})` });
+      }
       if (s.colorimetry) {
         const c = s.colorimetry;
         cards.push({ k: 'CIE 1931 (x, y)', v: `(${c.cie_x.toFixed(4)}, ${c.cie_y.toFixed(4)})` });
         cards.push({ k: 'CCT / Duv', v: c.cct_k ? `${c.cct_k.toFixed(0)} K (${c.duv >= 0 ? '+' : ''}${c.duv.toFixed(4)})` : 'Off-locus' });
         if (c.cri_ra !== null && c.cri_ra !== undefined) {
           cards.push({ k: 'CRI Ra / R9', v: `${c.cri_ra.toFixed(1)} / ${c.cri_r9.toFixed(1)}` });
+        }
+        if (c.ler_lm_per_w !== null && c.ler_lm_per_w !== undefined) {
+          cards.push({ k: 'LER / Purity', v: `${c.ler_lm_per_w.toFixed(1)} lm/W${c.excitation_purity !== null && c.excitation_purity !== undefined ? ' · ' + (c.excitation_purity * 100).toFixed(1) + '%' : ''}` });
         }
       }
       if (s.bandgap) cards.push({ k: `Tauc Eg (${s.bandgap.transition})`, v: `${s.bandgap.eg_ev.toFixed(3)} eV (R²=${s.bandgap.r_squared.toFixed(4)})` });
@@ -793,6 +838,7 @@
 
       const mx = v => ml + ((v - xMin) / Math.max(xMax - xMin, 1e-12)) * pw;
       const my = v => mt + ph - ((v - yMin) / Math.max(yMax - yMin, 1e-12)) * ph;
+      state.lastPlotGeom = { ml, pw, xMin, xMax };
 
       ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
       ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 1; ctx.fillStyle = '#475569'; ctx.font = '11px -apple-system, sans-serif';
@@ -865,6 +911,7 @@
 
       const mx = v => ml + ((v - xMin) / Math.max(xMax - xMin, 1e-12)) * pw;
       const my = v => mt + ph - ((v - yMin) / Math.max(yMax - yMin, 1e-12)) * ph;
+      state.lastPlotGeom = { ml, pw, xMin, xMax };
 
       ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
       ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 1; ctx.fillStyle = '#475569'; ctx.font = '11px -apple-system, sans-serif';
@@ -892,6 +939,51 @@
       if (p.has_processed && p.raw_x.length) drawLine(p.raw_x, p.raw_y, 'rgba(148,163,184,0.8)', 1.3);
       if (p.baseline.length) drawLine(xs, p.baseline, '#d97706', 1.4, [5, 4]);
       drawLine(xs, ys, '#1d4ed8', 1.9);
+
+      // Render deconvolved sub-peak components & composite envelope
+      if (p.deconvolution && p.peaks && p.peaks.length) {
+        const subColors = ['#009E73', '#CC79A7', '#E69F00', '#56B4E9', '#8B5CF6', '#D55E00'];
+        const off = p.deconvolution.offset || 0;
+        const evalComp = (pk, xv) => {
+          const dx = xv - pk.center;
+          const amp = pk.amp || pk.height || 0;
+          if (pk.model === 'gaussian') {
+            const s = pk.sigma || ((pk.fwhm || 1) / 2.35482);
+            return amp * Math.exp(-0.5 * (dx / Math.max(s, 1e-12)) ** 2);
+          }
+          if (pk.model === 'lorentzian') {
+            const g = pk.gamma || ((pk.fwhm || 1) / 2);
+            return amp * (g * g) / (dx * dx + g * g);
+          }
+          const s = pk.sigma || ((pk.fwhm || 1) / 4);
+          const g = pk.gamma || ((pk.fwhm || 1) / 4);
+          const fg = 2.35482 * s, fl = 2 * g;
+          const f = (fg ** 5 + 2.69269 * fg ** 4 * fl + 2.42843 * fg ** 3 * fl ** 2 + 4.47163 * fg ** 2 * fl ** 3 + 0.07842 * fg * fl ** 4 + fl ** 5) ** 0.2;
+          const r = fl / Math.max(f, 1e-12);
+          const eta = Math.min(1, Math.max(0, 1.36603 * r - 0.47719 * r * r + 0.11116 * r ** 3));
+          const hf = Math.max(0.5 * f, 1e-12);
+          return amp * (eta / (1 + (dx / hf) ** 2) + (1 - eta) * Math.exp(-Math.LN2 * (dx / hf) ** 2));
+        };
+        const compSum = xs.map(() => off);
+        p.peaks.forEach((pk, idxC) => {
+          const subY = xs.map((xv, j) => {
+            const v = evalComp(pk, xv);
+            compSum[j] += v;
+            return off + v;
+          });
+          drawLine(xs, subY, subColors[idxC % subColors.length], 1.4, [5, 3]);
+        });
+        drawLine(xs, compSum, '#dc2626', 1.8);
+      }
+
+      if (state.roiDragStart !== null && state.roiDragCur !== null) {
+        const xA = Math.min(state.roiDragStart, state.roiDragCur);
+        const xB = Math.max(state.roiDragStart, state.roiDragCur);
+        ctx.fillStyle = 'rgba(29, 78, 216, 0.14)';
+        ctx.fillRect(xA, mt, xB - xA, ph);
+        ctx.strokeStyle = 'rgba(29, 78, 216, 0.7)';
+        ctx.strokeRect(xA, mt, xB - xA, ph);
+      }
 
       (p.peaks || []).forEach(pk => {
         const px = mx(pk.center), py = my(pk.height);
@@ -921,9 +1013,34 @@
       ctx.fillText(`${p.x_label} (${p.x_unit})`, ml + pw / 2, H - 6);
     }
 
+    canvas.addEventListener('mousedown', e => {
+      if (!e.shiftKey || !state.lastPlotGeom || !state.lastResponse || state.lastResponse.mode === 'compare') return;
+      const r = canvas.getBoundingClientRect();
+      state.roiDragStart = e.clientX - r.left;
+      state.roiDragCur = state.roiDragStart;
+    });
     canvas.addEventListener('mousemove', e => {
       const r = canvas.getBoundingClientRect();
-      drawSpectrum(e.clientX - r.left);
+      const cx = e.clientX - r.left;
+      if (state.roiDragStart !== null) state.roiDragCur = cx;
+      drawSpectrum(cx);
+    });
+    window.addEventListener('mouseup', () => {
+      if (state.roiDragStart === null || state.roiDragCur === null || !state.lastPlotGeom) return;
+      const { ml, pw, xMin, xMax } = state.lastPlotGeom;
+      const pA = Math.max(ml, Math.min(ml + pw, Math.min(state.roiDragStart, state.roiDragCur)));
+      const pB = Math.max(ml, Math.min(ml + pw, Math.max(state.roiDragStart, state.roiDragCur)));
+      state.roiDragStart = null;
+      state.roiDragCur = null;
+      if (pB - pA > 12) {
+        const vA = xMin + ((pA - ml) / pw) * (xMax - xMin);
+        const vB = xMin + ((pB - ml) / pw) * (xMax - xMin);
+        document.getElementById('roiXMin').value = vA.toFixed(3);
+        document.getElementById('roiXMax').value = vB.toFixed(3);
+        runAnalysis();
+      } else {
+        drawSpectrum();
+      }
     });
     canvas.addEventListener('wheel', e => {
       if (!state.lastResponse || (state.lastResponse.plot && state.lastResponse.plot.modality === 'beam_image_2d')) return;
@@ -942,7 +1059,13 @@
       state.viewX = [Math.max(fullMin, center - half), Math.min(fullMax, center + half)];
       drawSpectrum();
     }, { passive: false });
-    document.getElementById('resetZoomBtn').onclick = () => { state.viewX = null; drawSpectrum(); };
+    document.getElementById('resetZoomBtn').onclick = () => {
+      state.viewX = null;
+      const hadRoi = document.getElementById('roiXMin').value || document.getElementById('roiXMax').value;
+      document.getElementById('roiXMin').value = '';
+      document.getElementById('roiXMax').value = '';
+      if (hadRoi) runAnalysis(); else drawSpectrum();
+    };
     window.addEventListener('resize', () => drawSpectrum());
 
     function renderTab() {
@@ -962,16 +1085,18 @@
           </tr>`).join('');
           el.innerHTML = `<table class="data-table"><thead><tr><th>File</th><th>Points</th><th>Peak</th><th>FWHM</th><th>CCT</th><th>Ra</th><th>Eg</th></tr></thead><tbody>${rows}</tbody></table>`;
         } else if (resp.summary.peaks && resp.summary.peaks.length > 0) {
+          const hasFrac = resp.summary.peaks.some(p => p.area_fraction !== null && p.area_fraction !== undefined);
           const rows = resp.summary.peaks.map((p, i) => `<tr>
             <td>#${i + 1}</td>
             <td>${p.center.toFixed(3)}</td>
             <td>${p.height.toFixed(3)}</td>
             <td>${p.fwhm !== null ? p.fwhm.toFixed(3) : '—'}</td>
             <td>${p.area !== null ? p.area.toFixed(2) : '—'}</td>
+            ${hasFrac ? `<td>${p.area_fraction !== null && p.area_fraction !== undefined ? (p.area_fraction * 100).toFixed(2) + '%' : '—'}</td>` : ''}
             <td>${p.model}</td>
             <td>${p.r_squared !== null ? p.r_squared.toFixed(5) : '—'}</td>
           </tr>`).join('');
-          el.innerHTML = `<table class="data-table"><thead><tr><th>Peak</th><th>Center</th><th>Height</th><th>FWHM</th><th>Area</th><th>Model</th><th>R²</th></tr></thead><tbody>${rows}</tbody></table>`;
+          el.innerHTML = `<table class="data-table"><thead><tr><th>Peak</th><th>Center</th><th>Height</th><th>FWHM</th><th>Area</th>${hasFrac ? '<th>Area %</th>' : ''}<th>Model</th><th>R²</th></tr></thead><tbody>${rows}</tbody></table>`;
         } else {
           el.innerHTML = `<pre class="code-pane">${escapeHtml(resp.exports.markdown)}</pre>`;
         }
@@ -1000,6 +1125,7 @@
         const resp = state.lastResponse;
         const base = resp.mode === 'compare' ? 'lumio_comparison' : resp.summary.source.file_name.replace(/\.[^.]+$/, '');
         const map = {
+          html: [resp.exports.html || '', `${base}_report.html`, 'text/html'],
           markdown: [resp.exports.markdown, `${base}_report.md`, 'text/markdown'],
           csv: [resp.exports.csv || '', `${base}.csv`, 'text/csv'],
           json: [resp.exports.json_summary, `${base}_summary.json`, 'application/json'],

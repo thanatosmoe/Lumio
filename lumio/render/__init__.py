@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from .html_report import render_html_report
 from .json_renderer import render_json
 from .latex import render_latex
 from .markdown import render_markdown
@@ -9,6 +10,7 @@ from .svg import render_cie_diagram_svg, render_overlay_svg, render_svg, save_ma
 
 __all__ = [
     "render_cie_diagram_svg",
+    "render_html_report",
     "render_json",
     "render_latex",
     "render_markdown",

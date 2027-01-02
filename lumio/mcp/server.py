@@ -55,18 +55,25 @@ def tool_analyze_spectrum(
     excitation_wavelength_nm: float | None = None,
     pixel_size_um: float | None = None,
     target_x_unit: str | None = None,
+    x_min: float | None = None,
+    x_max: float | None = None,
     baseline: str = "none",
     smooth: str = "none",
     peaks: bool = False,
     peak_model: str = "gaussian",
+    deconvolve: bool = False,
+    deconv_model: str = "gaussian",
+    deconv_n_peaks: int | None = None,
     colorimetry: bool = False,
     bandgap: str | None = None,
     fit_beam: bool = False,
     thin_film_n: float | None = None,
+    thin_film_material: str | None = None,
     thin_film_n_substrate: float = 1.52,
 ) -> dict[str, Any]:
     """Analyze a spectrum or 2D beam image and return a bounded OpticsIR summary (no raw array flood)."""
     try:
+        x_range = (x_min, x_max) if (x_min is not None and x_max is not None) else None
         result = api_parse(
             path,
             reader=reader,
@@ -75,14 +82,19 @@ def tool_analyze_spectrum(
             excitation_wavelength_nm=excitation_wavelength_nm,
             pixel_size_um=pixel_size_um,
             target_x_unit=target_x_unit,
+            x_range=x_range,
             baseline=baseline,  # type: ignore[arg-type]
             smooth=smooth,  # type: ignore[arg-type]
             find_peaks=peaks,
             peak_model=peak_model,  # type: ignore[arg-type]
+            deconvolve=deconvolve,
+            deconv_model=deconv_model,  # type: ignore[arg-type]
+            deconv_n_peaks=deconv_n_peaks,
             colorimetry=colorimetry,
             bandgap=bandgap,  # type: ignore[arg-type]
             fit_beam=fit_beam,
             thin_film_n=thin_film_n,
+            thin_film_material=thin_film_material,
             thin_film_n_substrate=thin_film_n_substrate,
         )
         return result.to_summary_dict()
@@ -158,7 +170,7 @@ def tool_export_report(
     fit_beam: bool = False,
     summary_only: bool = False,
 ) -> dict[str, Any]:
-    """Export an analyzed optical report or figure (md, json, tex, svg, csv) to disk."""
+    """Export an analyzed optical report or figure (md, html, json, tex, svg, csv) to disk."""
     try:
         result = api_parse(
             path,

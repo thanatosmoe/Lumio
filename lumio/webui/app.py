@@ -100,6 +100,8 @@ def create_app(*, samples_dir: Path | None = None) -> FastAPI:
         x_unit: Annotated[str | None, Form()] = None,
         y_unit: Annotated[str | None, Form()] = None,
         target_x_unit: Annotated[str | None, Form()] = None,
+        x_min: Annotated[float | None, Form()] = None,
+        x_max: Annotated[float | None, Form()] = None,
         excitation_wavelength_nm: Annotated[float | None, Form()] = None,
         pixel_size_um: Annotated[float | None, Form()] = None,
         baseline: Annotated[str, Form()] = "none",
@@ -109,10 +111,14 @@ def create_app(*, samples_dir: Path | None = None) -> FastAPI:
         normalize: Annotated[str, Form()] = "none",
         find_peaks: Annotated[bool, Form()] = False,
         peak_model: Annotated[str, Form()] = "gaussian",
+        deconvolve: Annotated[bool, Form()] = False,
+        deconv_model: Annotated[str, Form()] = "gaussian",
+        deconv_n_peaks: Annotated[int | None, Form()] = None,
         colorimetry: Annotated[bool, Form()] = False,
         bandgap: Annotated[str | None, Form()] = None,
         fit_beam: Annotated[bool, Form()] = False,
         thin_film_n: Annotated[float | None, Form()] = None,
+        thin_film_material: Annotated[str | None, Form()] = None,
         thin_film_n_substrate: Annotated[float, Form()] = 1.52,
     ) -> JSONResponse:
         if file is None and not sample_name:
@@ -129,6 +135,14 @@ def create_app(*, samples_dir: Path | None = None) -> FastAPI:
         clean_bandgap = (
             bandgap.strip() if bandgap and bandgap.strip() and bandgap.strip() != "none" else None
         )
+        clean_material = (
+            thin_film_material.strip()
+            if thin_film_material
+            and thin_film_material.strip()
+            and thin_film_material.strip() != "none"
+            else None
+        )
+        x_range = (x_min, x_max) if (x_min is not None and x_max is not None) else None
 
         common_kwargs: dict[str, Any] = {
             "reader": clean_reader,
@@ -137,6 +151,7 @@ def create_app(*, samples_dir: Path | None = None) -> FastAPI:
             "excitation_wavelength_nm": excitation_wavelength_nm,
             "pixel_size_um": pixel_size_um,
             "target_x_unit": clean_target_x,
+            "x_range": x_range,
             "baseline": baseline,
             "baseline_lam": baseline_lam,
             "smooth": smooth,
@@ -144,10 +159,14 @@ def create_app(*, samples_dir: Path | None = None) -> FastAPI:
             "normalize": normalize,
             "find_peaks": find_peaks,
             "peak_model": peak_model,
+            "deconvolve": deconvolve,
+            "deconv_model": deconv_model,
+            "deconv_n_peaks": deconv_n_peaks,
             "colorimetry": colorimetry,
             "bandgap": clean_bandgap,
             "fit_beam": fit_beam,
             "thin_film_n": thin_film_n,
+            "thin_film_material": clean_material,
             "thin_film_n_substrate": thin_film_n_substrate,
         }
 
@@ -204,12 +223,21 @@ def create_app(*, samples_dir: Path | None = None) -> FastAPI:
                         {
                             "center": p.center,
                             "height": sig.y[p.index] if 0 <= p.index < len(sig.y) else p.height,
+                            "amp": p.height,
                             "fwhm": p.fwhm,
+                            "area": p.area,
+                            "area_fraction": p.area_fraction,
+                            "sigma": p.sigma,
+                            "gamma": p.gamma,
+                            "offset": p.offset,
                             "model": p.model,
                             "r_squared": p.r_squared,
                         }
                         for p in ir.peaks
                     ],
+                    "deconvolution": ir.deconvolution.model_dump(mode="json")
+                    if ir.deconvolution is not None
+                    else None,
                 }
             )
 
@@ -219,6 +247,7 @@ def create_app(*, samples_dir: Path | None = None) -> FastAPI:
                 "plot": plot_data,
                 "exports": {
                     "markdown": result.to_markdown(),
+                    "html": result.to_html(),
                     "latex": result.to_latex(),
                     "svg": result.to_svg(),
                     "cie_svg": result.to_cie_svg() if ir.colorimetry is not None else "",

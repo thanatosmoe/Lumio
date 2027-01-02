@@ -71,10 +71,12 @@ Lumio 坚持四项不可妥协的工程边界：
 
 | Reader ID | 仪器厂商 / 标准格式 | 扩展名 | 优先级 | 状态 |
 | :--- | :--- | :--- | :---: | :---: |
+| `bruker_opus` | Bruker OPUS 二进制 FTIR/NIR/Raman | `.0`, `.1`, `.2`, `.opus` | 85 | ✅ v0.5 |
 | `renishaw_wdf` | Renishaw WiRE 二进制 WDF | `.wdf` | 85 | ✅ v0.3 |
 | `thermo_spa` | Thermo Fisher OMNIC 二进制 SPA | `.spa` | 85 | ✅ v0.3 |
 | `spc` | Galactic / Thermo / Grams 二进制 SPC（`0x4B` 与旧版 `0x4D`） | `.spc` | 80 | ✅ v0.4 |
 | `jcamp` | JCAMP-DX ASCII 与 ASDF 压缩编码（`AFFN` / `SQZ` / `DIF` / `DUP`） | `.dx`, `.jdx`, `.jcamp` | 70 | ✅ v0.4 |
+| `agilent_cary` | Agilent / Varian Cary WinUV 双表头 CSV | `.csv` | 65 | ✅ v0.5 |
 | `ocean_optics` | Ocean Insight / OceanView / SpectraSuite（兼容欧洲逗号小数） | `.txt`, `.sco`, `.scope` | 60 | ✅ v0.4 |
 | `beam_image` | 2D 激光光斑图像 | `.png`, `.tiff`, `.tif`, `.bmp` | 55 | ✅ v0.2 |
 | `delimited` | Thorlabs / Avantes / 通用 CSV、TSV 与文本回退 | `.csv`, `.tsv`, `.txt`, `.dat`, `.asc` | 10 | ✅ v0.1 |
@@ -83,17 +85,17 @@ Lumio 坚持四项不可妥协的工程边界：
 
 ### 确定性物理处理与渲染能力
 
-| 模块 | 已实现能力（v0.4） | 精度与工程保障 |
+| 模块 | 已实现能力（v0.5） | 精度与工程保障 |
 | :--- | :--- | :--- |
-| **物理单位换算** | `nm` ↔ `um` ↔ `cm-1` ↔ `eV` ↔ `THz`（拉曼位移需显式 `--excitation-nm`）；`%T` ↔ `T` ↔ `Abs`、`%R` ↔ `R` | CODATA 2018/2022 精确常数（$hc/e = 1239.841984332\,\text{eV}\cdot\text{nm}$）；换算后自动单调排序并同步对齐 Y 轴与基线 |
+| **物理单位与 ROI** | `nm` ↔ `um` ↔ `cm-1` ↔ `eV` ↔ `THz`（拉曼位移需 `--excitation-nm`）；`%T` ↔ `T` ↔ `Abs`、`%R` ↔ `R`；无损 ROI 波段裁剪（`--x-min`/`--x-max`） | CODATA 2018/2022 精确常数；换算后自动单调排序并同步对齐 Y 轴与基线 |
 | **基线与归一化** | ALS（Eilers & Boelens）、AirPLS、非破坏式加权迭代多项式；`max` / `minmax` / `area` / `zscore` 归一化 | 稀疏 $O(N)$ 带状求解器（`scipy.sparse.linalg.spsolve`）；合成基线 RMSE 恢复率 $> 95\%$ |
 | **平滑滤波** | Savitzky-Golay、1D 高斯卷积平滑 | 样本数与窗口合法性前置校验，异常抛出 `InsufficientSignalError` |
-| **寻峰与线型拟合** | 自动寻峰 + 高斯 / 洛伦兹 / Voigt 非线性最小二乘拟合 | 峰谷局部窗口隔离防串扰；不收敛时保守降级为 `model="none"` 并记录告警 |
-| **色度学与 CRI** | CIE 1931 2° $(x, y)$、CIE 1976 $(u', v')$、普朗克 CCT & $\Delta uv$、CIE 13.3 **显色指数（$R_a$、$R_9$）**、峰值/质心/主波长 | 通过 CIE D65（$x = 0.3127$，$y = 0.3290$，$\text{CCT} = 6504\,\text{K}$，$R_a = 100.0$，$R_9 = 100.0$）与 3000 K 黑体精度验证 |
+| **寻峰与全局反卷积** | 逐峰拟合 + **全局多峰联合反卷积（`--deconvolve`）**（Gaussian / Lorentzian / Voigt），输出子峰面积占比 % | $0.8\times\text{FWHM}$ 重叠双峰面积比误差 $< 2\%$；SVG 与 WebUI 实时绘制子峰分量与包络线 |
+| **色度学与光度学** | CIE 1931 2° $(x, y)$、CIE 1976 $(u', v')$、普朗克 CCT & $\Delta uv$、CIE 13.3 **CRI（$R_a$、$R_9$）**、**辐射光视效能 LER（lm/W）**、**色纯度** | 通过 CIE D65（$R_a = 100.0$、$R_9 = 100.0$）、3000 K 黑体与 555 nm（$\text{LER} = 683\,\text{lm/W}$）验证 |
 | **半导体带隙** | Tauc 曲线光学带隙 $E_g$（`direct_allowed`、`indirect_allowed`） | 自动定位吸收边线性区并输出 $E_g$、拟合能区与 $R^2$ |
 | **2D 激光光斑** | 二维旋转椭圆高斯拟合（$1/e^2$ 直径、FWHM、椭圆度、主轴角） | 合成旋转高斯光斑直径误差 $< 1\%$；支持 `--pixel-size-um` 微米标定 |
-| **薄膜传输矩阵（TMM）** | 精确 $2\times 2$ 菲涅耳传输矩阵（s/p/非偏振、斜入射）+ 膜厚拟合 | 通过裸衬底菲涅耳极限、无损耗 $R+T=1$、四分之一波减反零点与 $<1\%$ 膜厚反演验证 |
-| **批量对比与渲染** | 多谱线 `compare()` 叠加与汇总表；完整/有界 JSON、Markdown、LaTeX `booktabs`、纯矢量 SVG（1D、2D 热图、CIE 马蹄图） | 纯标准库生成合法 XML SVG，零外部绘图依赖 |
+| **色散薄膜 TMM** | 精确 $2\times 2$ 菲涅耳传输矩阵，支持 **Cauchy / Sellmeier 色散**、内置材料库（`SiO2`/`TiO2`/`Si3N4`/`BK7`/`Si`）与联合拟合 | 通过裸衬底菲涅耳极限、无损耗 $R+T=1$、减反零点与 $<1\%$ 色散膜厚反演验证 |
+| **批量对比与报告** | 多谱线 `compare()` 叠加与汇总表；**单文件离线 HTML 实验报告**、Markdown、LaTeX `booktabs`、纯矢量 SVG、有界 JSON | 纯标准库零 CDN 生成合法 XML SVG 与可打印 HTML 报告 |
 
 ---
 
@@ -321,7 +323,7 @@ uv run python -c "import sys, lumio; assert 'matplotlib' not in sys.modules and 
   title   = {Lumio: Local-first parsing and deterministic analysis infrastructure for spectroscopic and optoelectronic data},
   author  = {Lumio Contributors},
   year    = {2026},
-  version = {0.4.1},
+  version = {0.5.0},
   url     = {https://github.com/thanatosmoe/Lumio},
   license = {Apache-2.0}
 }

@@ -6,8 +6,10 @@ from pathlib import Path
 
 from ..errors import UnsupportedFormatError
 from ..schema import OpticsIR
+from .agilent_cary import AgilentCaryReader
 from .base import Reader, ReaderInfo, ReadOptions, read_head_bytes
 from .beam_image import BeamImageReader
+from .bruker_opus import BrukerOpusReader
 from .delimited import DelimitedReader
 from .jcamp import JcampReader
 from .ocean_optics import OceanOpticsReader
@@ -19,8 +21,10 @@ from .thermo_spa import ThermoSpaReader
 BUILTIN_READERS: tuple[Reader, ...] = (
     RenishawWdfReader(),
     ThermoSpaReader(),
+    BrukerOpusReader(),
     SpcReader(),
     JcampReader(),
+    AgilentCaryReader(),
     OceanOpticsReader(),
     BeamImageReader(),
     DelimitedReader(),

@@ -17,6 +17,7 @@ from .metrics import (
     BandgapMetrics,
     BeamMetrics,
     ColorimetryMetrics,
+    DeconvolutionMetrics,
     PeakFeature,
     ThinFilmMetrics,
 )
@@ -38,6 +39,7 @@ __all__ = [
     "BeamImageData",
     "BeamMetrics",
     "ColorimetryMetrics",
+    "DeconvolutionMetrics",
     "DiagnosticWarning",
     "InstrumentMetadata",
     "Modality",

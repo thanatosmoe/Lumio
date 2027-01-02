@@ -32,18 +32,20 @@ Key options:
 
 | Option | Values / Default | Description |
 | :--- | :--- | :--- |
-| `-o, --output PATH` | stdout if omitted | Destination path (`.md`, `.json`, `.tex`, `.svg`, `.csv`, `.tsv`, `.png`, `.pdf`) |
+| `-o, --output PATH` | stdout if omitted | Destination path (`.md`, `.html`, `.json`, `.tex`, `.svg`, `.csv`, `.tsv`, `.png`, `.pdf`) |
 | `--format, -f ID` | `auto` | Force specific reader ID |
 | `--x-unit`, `--y-unit` | from file | Override missing source physical units |
 | `--target-x-unit`, `--target-y-unit` | none | Convert X/Y axes using exact CODATA/optical formulas |
+| `--x-min`, `--x-max` | none | Non-destructive ROI crop bounds (preserves `ir.raw`) |
 | `--baseline` | `none` \| `als` \| `airpls` \| `poly` | Baseline subtraction algorithm |
 | `--smooth` | `none` \| `savgol` \| `gaussian` | Smoothing filter |
 | `--normalize` | `none` \| `max` \| `minmax` \| `area` \| `zscore` | Intensity normalization |
 | `--peaks` / `--peak-model` | `gaussian` \| `lorentzian` \| `voigt` \| `none` | Peak detection & line-shape fitting |
-| `--cie` | flag | Compute CIE 1931, Planckian CCT/Duv, and CIE 13.3 CRI ($R_a$/$R_9$) |
+| `--deconvolve` / `--deconv-model` | `gaussian` \| `lorentzian` \| `voigt` | Global multi-peak deconvolution (optional `--deconv-n-peaks`, `--deconv-centers`) |
+| `--cie` | flag | Compute CIE 1931, Planckian CCT/Duv, CRI ($R_a$/$R_9$), LER & purity |
 | `--bandgap` | `direct_allowed` \| `indirect_allowed` | Estimate Tauc plot optical bandgap |
 | `--beam` / `--pixel-size-um` | flag / float | Fit 2D rotated elliptical Gaussian to beam profile image |
-| `--thin-film-n` / `--thin-film-n-sub` | float / `1.52` | Fit single-layer thin-film thickness via TMM |
+| `--thin-film-n` / `--thin-film-material` | float / preset | Fit thin-film thickness via TMM (presets: `SiO2`, `TiO2`, `Si3N4`, `BK7`, `Si`; optional `--thin-film-fit-cauchy`) |
 | `--summary-only` | flag | Omit raw float arrays when outputting JSON |
 
 ## `lumio convert`

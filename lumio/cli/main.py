@@ -15,7 +15,14 @@ from ..api import inspect as api_inspect
 from ..api import list_readers as api_list_readers
 from ..api import parse as api_parse
 from ..errors import DependencyMissingError, LumioError
-from ..processing import BaselineMethod, NormalizeMethod, PeakModel, SmoothMethod, TaucTransition
+from ..processing import (
+    BaselineMethod,
+    DeconvModel,
+    NormalizeMethod,
+    PeakModel,
+    SmoothMethod,
+    TaucTransition,
+)
 from ..version import __version__
 
 app = typer.Typer(
@@ -152,7 +159,9 @@ def cmd_parse(
     file_path: Annotated[Path, typer.Argument(help="Path to raw spectroscopic or beam file.")],
     output: Annotated[
         Path | None,
-        typer.Option("--output", "-o", help="Output file (.md, .json, .tex, .svg, .csv, .png)."),
+        typer.Option(
+            "--output", "-o", help="Output file (.md, .html, .json, .tex, .svg, .csv, .png)."
+        ),
     ] = None,
     fmt: Annotated[
         str | None, typer.Option("--format", "-f", help="Force reader ID or 'auto'.")
@@ -187,6 +196,14 @@ def cmd_parse(
         str | None,
         typer.Option("--target-y-unit", help="Convert Y-axis to compatible optical unit."),
     ] = None,
+    x_min: Annotated[
+        float | None,
+        typer.Option("--x-min", help="Lower X bound for ROI crop (requires --x-max)."),
+    ] = None,
+    x_max: Annotated[
+        float | None,
+        typer.Option("--x-max", help="Upper X bound for ROI crop (requires --x-min)."),
+    ] = None,
     baseline: Annotated[
         BaselineMethod,
         typer.Option("--baseline", help="Baseline subtraction algorithm: none, als, airpls, poly."),
@@ -218,8 +235,29 @@ def cmd_parse(
             "--peak-model", help="Peak line-shape model: gaussian, lorentzian, voigt, none."
         ),
     ] = "gaussian",
+    deconvolve: Annotated[
+        bool,
+        typer.Option(
+            "--deconvolve/--no-deconvolve",
+            help="Globally deconvolve overlapping spectral peaks.",
+        ),
+    ] = False,
+    deconv_model: Annotated[
+        DeconvModel,
+        typer.Option("--deconv-model", help="Deconvolution basis: gaussian, lorentzian, voigt."),
+    ] = "gaussian",
+    deconv_n_peaks: Annotated[
+        int | None,
+        typer.Option("--deconv-n-peaks", help="Target number of deconvolved components."),
+    ] = None,
+    deconv_centers: Annotated[
+        str | None,
+        typer.Option(
+            "--deconv-centers", help="Comma-separated initial peak centers (e.g. '1350,1580')."
+        ),
+    ] = None,
     cie: Annotated[
-        bool, typer.Option("--cie/--no-cie", help="Compute CIE 1931 2-deg colorimetry & CCT.")
+        bool, typer.Option("--cie/--no-cie", help="Compute CIE 1931 2-deg colorimetry, CRI & LER.")
     ] = False,
     bandgap: Annotated[
         TaucTransition | None,
@@ -237,6 +275,20 @@ def cmd_parse(
             "--thin-film-n", help="Fit single-layer thin-film thickness via TMM using film index n."
         ),
     ] = None,
+    thin_film_material: Annotated[
+        str | None,
+        typer.Option(
+            "--thin-film-material",
+            help="Dispersive optical material preset (SiO2, TiO2, Si3N4, BK7, Si).",
+        ),
+    ] = None,
+    thin_film_fit_cauchy: Annotated[
+        bool,
+        typer.Option(
+            "--thin-film-fit-cauchy/--no-thin-film-fit-cauchy",
+            help="Jointly refine Cauchy dispersion (A, B) alongside film thickness.",
+        ),
+    ] = False,
     thin_film_n_sub: Annotated[
         float, typer.Option("--thin-film-n-sub", help="Substrate refractive index for TMM fit.")
     ] = 1.52,
@@ -244,8 +296,14 @@ def cmd_parse(
         bool, typer.Option("--summary-only", help="Omit raw float arrays when outputting JSON.")
     ] = False,
 ) -> None:
-    """Parse, process, and render an optical measurement to Markdown, JSON, LaTeX, or SVG."""
+    """Parse, process, and render an optical measurement to Markdown, HTML, JSON, LaTeX, or SVG."""
     try:
+        x_range = (x_min, x_max) if (x_min is not None and x_max is not None) else None
+        parsed_centers = (
+            [float(tok.strip()) for tok in deconv_centers.split(",") if tok.strip()]
+            if deconv_centers
+            else None
+        )
         result = api_parse(
             file_path,
             reader=fmt,
@@ -255,6 +313,7 @@ def cmd_parse(
             pixel_size_um=pixel_size_um,
             target_x_unit=target_x_unit,
             target_y_unit=target_y_unit,
+            x_range=x_range,
             baseline=baseline,
             baseline_lam=baseline_lam,
             baseline_p=baseline_p,
@@ -263,10 +322,16 @@ def cmd_parse(
             normalize=normalize,
             find_peaks=peaks,
             peak_model=peak_model,
+            deconvolve=deconvolve,
+            deconv_model=deconv_model,
+            deconv_centers=parsed_centers,
+            deconv_n_peaks=deconv_n_peaks,
             colorimetry=cie,
             bandgap=bandgap,
             fit_beam=beam,
             thin_film_n=thin_film_n,
+            thin_film_material=thin_film_material,
+            thin_film_fit_cauchy=thin_film_fit_cauchy,
             thin_film_n_substrate=thin_film_n_sub,
         )
         if output is not None:
@@ -281,6 +346,8 @@ def cmd_parse(
         out_fmt = (output_format or "md").strip().lower()
         if out_fmt in ("md", "markdown"):
             sys.stdout.write(result.to_markdown())
+        elif out_fmt in ("html", "htm"):
+            sys.stdout.write(result.to_html())
         elif out_fmt == "json":
             sys.stdout.write(result.to_json(include_arrays=not summary_only) + "\n")
         elif out_fmt in ("tex", "latex"):
@@ -289,7 +356,7 @@ def cmd_parse(
             sys.stdout.write(result.to_svg())
         else:
             typer.echo(
-                f"Error [unsupported_format]: Unsupported stdout format {out_fmt!r}. Use md, json, tex, or svg.",
+                f"Error [unsupported_format]: Unsupported stdout format {out_fmt!r}. Use md, html, json, tex, or svg.",
                 err=True,
             )
             raise typer.Exit(code=1)

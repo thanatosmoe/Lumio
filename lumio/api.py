@@ -12,6 +12,7 @@ from typing import Any
 from .errors import InsufficientSignalError, UnsupportedFormatError
 from .processing import (
     BaselineMethod,
+    DeconvModel,
     NormalizeMethod,
     PeakModel,
     PipelineConfig,
@@ -23,6 +24,7 @@ from .processing import (
 from .readers import ReaderInfo, ReadOptions, list_readers, read_spectrum, resolve_reader
 from .render import (
     render_cie_diagram_svg,
+    render_html_report,
     render_json,
     render_latex,
     render_markdown,
@@ -35,6 +37,7 @@ from .schema import (
     BeamImageData,
     BeamMetrics,
     ColorimetryMetrics,
+    DeconvolutionMetrics,
     DiagnosticWarning,
     InstrumentMetadata,
     OpticsIR,
@@ -88,6 +91,10 @@ class ParseResult:
     @property
     def peaks(self) -> list[PeakFeature]:
         return self._ir.peaks
+
+    @property
+    def deconvolution(self) -> DeconvolutionMetrics | None:
+        return self._ir.deconvolution
 
     @property
     def colorimetry(self) -> ColorimetryMetrics | None:
@@ -148,6 +155,15 @@ class ParseResult:
     def to_cie_svg(self, *, width: int = 420, height: int = 420, title: str | None = None) -> str:
         return render_cie_diagram_svg(self._ir, width=width, height=height, title=title)
 
+    def to_html(self, *, title: str | None = None) -> str:
+        return render_html_report(self._ir, title=title)
+
+    def save_html(self, path: Path | str, *, title: str | None = None) -> Path:
+        out = Path(path)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(self.to_html(title=title), encoding="utf-8")
+        return out
+
     def save_json(self, path: Path | str, *, include_arrays: bool = True) -> Path:
         out = Path(path)
         out.parent.mkdir(parents=True, exist_ok=True)
@@ -199,6 +215,8 @@ class ParseResult:
             return self.save_latex(out)
         if fmt == "svg":
             return self.save_svg(out)
+        if fmt in ("html", "htm"):
+            return self.save_html(out)
         if fmt == "csv":
             return self.save_csv(out, delimiter=",")
         if fmt == "tsv":
@@ -207,7 +225,7 @@ class ParseResult:
             return save_matplotlib_figure(self._ir, out)
         raise UnsupportedFormatError(
             f"Unsupported output export format {fmt!r} for {out.name}.",
-            hint="Supported formats: md, json, tex, svg, csv, tsv, png, pdf.",
+            hint="Supported formats: md, json, tex, svg, html, csv, tsv, png, pdf.",
         )
 
 
@@ -249,6 +267,7 @@ def parse(
     pixel_size_um: float | None = None,
     target_x_unit: str | None = None,
     target_y_unit: str | None = None,
+    x_range: tuple[float, float] | None = None,
     baseline: BaselineMethod = "none",
     baseline_lam: float = 1e5,
     baseline_p: float = 0.01,
@@ -263,13 +282,21 @@ def parse(
     peak_prominence: float | None = None,
     peak_distance: int | None = None,
     max_peaks: int = 20,
+    deconvolve: bool = False,
+    deconv_model: DeconvModel = "gaussian",
+    deconv_centers: Sequence[float] | None = None,
+    deconv_n_peaks: int | None = None,
+    deconv_max_peaks: int = 6,
     colorimetry: bool = False,
     bandgap: TaucTransition | None = None,
     bandgap_thickness_cm: float | None = None,
     bandgap_window_ev: tuple[float, float] | None = None,
     fit_beam: bool = False,
     thin_film_n: float | None = None,
-    thin_film_n_substrate: float = 1.52,
+    thin_film_material: str | None = None,
+    thin_film_cauchy: tuple[float, float, float] | None = None,
+    thin_film_fit_cauchy: bool = False,
+    thin_film_n_substrate: float | str = 1.52,
     thin_film_bounds_nm: tuple[float, float] = (50.0, 2000.0),
     thin_film_angle_deg: float = 0.0,
     thin_film_polarization: Polarization = "unpolarized",
@@ -287,6 +314,7 @@ def parse(
     config = pipeline_config or PipelineConfig(
         target_x_unit=target_x_unit,
         target_y_unit=target_y_unit,
+        x_range=x_range,
         baseline=baseline,
         baseline_lam=baseline_lam,
         baseline_p=baseline_p,
@@ -301,6 +329,11 @@ def parse(
         peak_prominence=peak_prominence,
         peak_distance=peak_distance,
         max_peaks=max_peaks,
+        deconvolve=deconvolve,
+        deconv_model=deconv_model,
+        deconv_centers=tuple(float(c) for c in deconv_centers) if deconv_centers else None,
+        deconv_n_peaks=deconv_n_peaks,
+        deconv_max_peaks=deconv_max_peaks,
         colorimetry=colorimetry,
         bandgap=bandgap,
         bandgap_thickness_cm=bandgap_thickness_cm,
@@ -308,6 +341,9 @@ def parse(
         fit_beam=fit_beam,
         pixel_size_um=pixel_size_um,
         thin_film_n=thin_film_n,
+        thin_film_material=thin_film_material,
+        thin_film_cauchy=thin_film_cauchy,
+        thin_film_fit_cauchy=thin_film_fit_cauchy,
         thin_film_n_substrate=thin_film_n_substrate,
         thin_film_bounds_nm=thin_film_bounds_nm,
         thin_film_angle_deg=thin_film_angle_deg,
@@ -318,14 +354,18 @@ def parse(
         [
             config.target_x_unit is not None,
             config.target_y_unit is not None,
+            config.x_range is not None,
             config.baseline != "none",
             config.smooth != "none",
             config.normalize != "none",
             config.find_peaks,
+            config.deconvolve,
             config.colorimetry,
             config.bandgap is not None,
             config.fit_beam,
             config.thin_film_n is not None,
+            config.thin_film_material is not None,
+            config.thin_film_cauchy is not None,
         ]
     )
     final_ir = run_pipeline(ir, config) if needs_pipeline else ir

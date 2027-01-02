@@ -31,8 +31,45 @@ class PeakFeature(BaseModel):
     )
     r_squared: float | None = Field(
         default=None,
-        description="Coefficient of determination (R^2) over the local fitting window.",
+        description="Coefficient of determination (R^2) over the fitting window.",
     )
+    area_fraction: float | None = Field(
+        default=None,
+        ge=0.0,
+        le=1.0,
+        description="Fraction of total integrated peak area in multi-peak deconvolution.",
+    )
+    sigma: float | None = Field(
+        default=None,
+        gt=0.0,
+        description="Gaussian standard deviation parameter (for gaussian/voigt models).",
+    )
+    gamma: float | None = Field(
+        default=None,
+        gt=0.0,
+        description="Lorentzian HWHM parameter (for lorentzian/voigt models).",
+    )
+    offset: float | None = Field(
+        default=None,
+        description="Fitted baseline offset associated with this peak or deconvolution group.",
+    )
+
+
+class DeconvolutionMetrics(BaseModel):
+    """Global multi-peak deconvolution fit summary."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    model: Literal["gaussian", "lorentzian", "voigt"] = Field(
+        description="Line-shape basis used for global multi-peak deconvolution."
+    )
+    component_count: int = Field(ge=1, description="Number of simultaneously fitted components.")
+    offset: float = Field(description="Shared constant baseline offset c0.")
+    x_range: tuple[float, float] = Field(
+        description="X-axis fitting domain [x_min, x_max] in active signal units."
+    )
+    rmse: float = Field(ge=0.0, description="Root-mean-square residual over the fitting domain.")
+    r_squared: float = Field(description="Global coefficient of determination (R^2).")
 
 
 class ColorimetryMetrics(BaseModel):
@@ -73,6 +110,17 @@ class ColorimetryMetrics(BaseModel):
     cri_r9: float | None = Field(
         default=None,
         description="CIE 13.3-1995 Special Color Rendering Index for saturated red (R9 / TCS09).",
+    )
+    ler_lm_per_w: float | None = Field(
+        default=None,
+        ge=0.0,
+        description="Luminous Efficacy of Radiation (LER) in lm/W (Km = 683.002 lm/W).",
+    )
+    excitation_purity: float | None = Field(
+        default=None,
+        ge=0.0,
+        le=1.0,
+        description="CIE 1931 excitation purity pe in [0, 1] relative to white point.",
     )
 
 
@@ -156,12 +204,26 @@ class ThinFilmMetrics(BaseModel):
     )
     rmse: float = Field(ge=0.0, description="Root-mean-square residual in fractional [0, 1] units.")
     r_squared: float = Field(description="Coefficient of determination (R^2) of the TMM fit.")
+    dispersion_model: Literal["constant", "cauchy", "sellmeier"] = Field(
+        default="constant",
+        description="Refractive index dispersion model used for the thin-film layer.",
+    )
+    material_preset: str | None = Field(
+        default=None,
+        description="Optional built-in optical material preset name (e.g. SiO2, TiO2, Si3N4).",
+    )
+    cauchy_a: float | None = Field(
+        default=None, description="Cauchy A coefficient (dimensionless)."
+    )
+    cauchy_b_um2: float | None = Field(default=None, description="Cauchy B coefficient in um^2.")
+    cauchy_c_um4: float | None = Field(default=None, description="Cauchy C coefficient in um^4.")
 
 
 __all__ = [
     "BandgapMetrics",
     "BeamMetrics",
     "ColorimetryMetrics",
+    "DeconvolutionMetrics",
     "PeakFeature",
     "ThinFilmMetrics",
 ]

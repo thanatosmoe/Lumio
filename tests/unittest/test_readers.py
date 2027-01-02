@@ -71,10 +71,12 @@ def test_list_readers_static_registry() -> None:
     infos = list_readers()
     ids = [r.id for r in infos]
     assert ids == [
+        "bruker_opus",
         "renishaw_wdf",
         "thermo_spa",
         "spc",
         "jcamp",
+        "agilent_cary",
         "ocean_optics",
         "beam_image",
         "delimited",

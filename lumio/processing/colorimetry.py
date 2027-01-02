@@ -16,6 +16,8 @@ from .units import convert_x_values
 
 # Second radiation constant c2 = h*c/k_B in nm*K (CIE 1931 / CODATA: 1.4388e7 nm*K)
 _PLANCK_C2_NM_K = 1.4388e7
+# Maximum photopic luminous efficacy of radiation Km at 555 nm (SI exact definition)
+_PHOTOPIC_KM_LM_W = 683.002
 
 # Lazily cached 1 nm interpolated reference tables
 _CMF_1NM_CACHE: tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray] | None = None
@@ -214,13 +216,14 @@ def _compute_cri_ra_r9(spd_1nm: np.ndarray, cct_k: float) -> tuple[float, float]
     return float(ra), float(r9)
 
 
-def _compute_dominant_wavelength(cie_x: float, cie_y: float) -> float | None:
-    """Compute dominant wavelength (nm) via ray intersection from equal-energy white (1/3, 1/3)."""
+def _compute_dominant_and_purity(cie_x: float, cie_y: float) -> tuple[float | None, float | None]:
+    """Compute dominant wavelength (nm) and excitation purity pe via ray from equal-energy white."""
     wx, wy = 1.0 / 3.0, 1.0 / 3.0
     dx = cie_x - wx
     dy = cie_y - wy
-    if math.hypot(dx, dy) < 1e-6:
-        return None
+    dist_sample = math.hypot(dx, dy)
+    if dist_sample < 1e-6:
+        return None, 0.0
 
     wl, x_bar, y_bar, z_bar = _get_cmf_1nm()
     totals = x_bar + y_bar + z_bar
@@ -231,21 +234,48 @@ def _compute_dominant_wavelength(cie_x: float, cie_y: float) -> float | None:
 
     best_t = float("inf")
     best_wl: float | None = None
-    for i in range(len(wl_v) - 1):
-        ex = sx[i + 1] - sx[i]
-        ey = sy[i + 1] - sy[i]
+    best_boundary_dist: float | None = None
+
+    def _check_segment(
+        x1: float, y1: float, x2: float, y2: float, wl_start: float | None, wl_end: float | None
+    ) -> None:
+        nonlocal best_t, best_wl, best_boundary_dist
+        ex = x2 - x1
+        ey = y2 - y1
         denom = dx * ey - dy * ex
         if abs(denom) < 1e-12:
-            continue
-        rx = sx[i] - wx
-        ry = sy[i] - wy
+            return
+        rx = x1 - wx
+        ry = y1 - wy
         t = (rx * ey - ry * ex) / denom
         u = (rx * dy - ry * dx) / denom
         if t > 0.0 and 0.0 <= u <= 1.0 and t < best_t:
             best_t = t
-            best_wl = float(wl_v[i] + u * (wl_v[i + 1] - wl_v[i]))
+            ix = wx + t * dx
+            iy = wy + t * dy
+            best_boundary_dist = math.hypot(ix - wx, iy - wy)
+            if wl_start is not None and wl_end is not None:
+                best_wl = float(wl_start + u * (wl_end - wl_start))
+            else:
+                best_wl = None
 
-    return best_wl
+    for i in range(len(wl_v) - 1):
+        _check_segment(
+            float(sx[i]),
+            float(sy[i]),
+            float(sx[i + 1]),
+            float(sy[i + 1]),
+            float(wl_v[i]),
+            float(wl_v[i + 1]),
+        )
+    # Also intersect the line of purples (connecting 780 nm back to 380 nm) for purity on magentas
+    _check_segment(float(sx[-1]), float(sy[-1]), float(sx[0]), float(sy[0]), None, None)
+
+    purity: float | None = None
+    if best_boundary_dist is not None and best_boundary_dist > 1e-9:
+        purity = float(min(max(dist_sample / best_boundary_dist, 0.0), 1.0))
+
+    return best_wl, purity
 
 
 def compute_colorimetry(ir: OpticsIR) -> OpticsIR:
@@ -356,7 +386,13 @@ def compute_colorimetry(ir: OpticsIR) -> OpticsIR:
         area_1nm = float(np.trapezoid(spd_1nm, cmf_wl))
         centroid_wl = float(np.trapezoid(cmf_wl * spd_1nm, cmf_wl) / area_1nm)
 
-    dominant_wl = _compute_dominant_wavelength(cie_x, cie_y)
+    dominant_wl, excitation_purity = _compute_dominant_and_purity(cie_x, cie_y)
+
+    # Luminous Efficacy of Radiation (LER, lm/W): Km * integral(S * V) / integral(S)
+    total_radiant = float(np.trapezoid(spd_pos, wl))
+    ler_lm_per_w: float | None = None
+    if total_radiant > 1e-18:
+        ler_lm_per_w = float(min(_PHOTOPIC_KM_LM_W * (Y / total_radiant), _PHOTOPIC_KM_LM_W))
 
     metrics = ColorimetryMetrics(
         cie_x=cie_x,
@@ -370,6 +406,8 @@ def compute_colorimetry(ir: OpticsIR) -> OpticsIR:
         dominant_wavelength_nm=dominant_wl,
         cri_ra=cri_ra,
         cri_r9=cri_r9,
+        ler_lm_per_w=ler_lm_per_w,
+        excitation_purity=excitation_purity,
     )
 
     updated = ir.model_copy(deep=True)

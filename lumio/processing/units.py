@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from ..errors import UnitConversionError
+from ..errors import InsufficientSignalError, UnitConversionError
 from ..schema import (
     AxisSpec,
     OpticsIR,
@@ -270,6 +270,54 @@ def convert_y_axis(ir: OpticsIR, target_unit: SpectralYUnit | str) -> OpticsIR:
     return updated
 
 
+def crop_x_range(ir: OpticsIR, x_min: float, x_max: float) -> OpticsIR:
+    """Crop the active 1D signal to ``[min(x_min, x_max), max(x_min, x_max)]`` ROI.
+
+    Never mutates ``ir.raw``; writes the cropped trace into ``ir.processed`` and keeps
+    ``baseline`` aligned if present.
+    """
+    sig = ir.active_signal
+    lo, hi = (float(x_min), float(x_max)) if x_min <= x_max else (float(x_max), float(x_min))
+    if lo == hi:
+        raise InsufficientSignalError(
+            f"ROI x_range [{lo}, {hi}] has zero width.",
+            hint="Pass distinct --x-min and --x-max values.",
+        )
+
+    x_arr = np.asarray(sig.x, dtype=np.float64)
+    y_arr = np.asarray(sig.y, dtype=np.float64)
+    mask = (x_arr >= lo) & (x_arr <= hi)
+    count = int(np.sum(mask))
+    if count < 3:
+        raise InsufficientSignalError(
+            f"ROI [{lo:.4g}, {hi:.4g}] {sig.x_axis.unit} contains only {count} points (need >= 3).",
+            hint=f"Active signal spans [{sig.x_min:.4g}, {sig.x_max:.4g}] {sig.x_axis.unit}.",
+        )
+
+    new_processed = SignalSeries(
+        x_axis=sig.x_axis,
+        y_axis=sig.y_axis,
+        x=tuple(float(v) for v in x_arr[mask]),
+        y=tuple(float(v) for v in y_arr[mask]),
+    )
+    new_baseline: tuple[float, ...] | None = None
+    if ir.baseline is not None:
+        base_arr = np.asarray(ir.baseline, dtype=np.float64)[mask]
+        new_baseline = tuple(float(v) for v in base_arr)
+
+    updated = ir.model_copy(deep=True)
+    updated.processed = new_processed
+    updated.baseline = new_baseline
+    updated.provenance.append(
+        ProvenanceStep(
+            stage="crop",
+            algorithm="x_range_roi",
+            params={"x_min": lo, "x_max": hi, "points": count, "unit": sig.x_axis.unit},
+        )
+    )
+    return updated
+
+
 def _require_positive(arr: np.ndarray, unit: str) -> None:
     if np.any(arr <= 0.0):
         raise UnitConversionError(
@@ -288,4 +336,5 @@ __all__ = [
     "convert_x_axis",
     "convert_x_values",
     "convert_y_axis",
+    "crop_x_range",
 ]

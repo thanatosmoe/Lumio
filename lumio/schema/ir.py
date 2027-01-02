@@ -13,6 +13,7 @@ from .metrics import (
     BandgapMetrics,
     BeamMetrics,
     ColorimetryMetrics,
+    DeconvolutionMetrics,
     PeakFeature,
     ThinFilmMetrics,
 )
@@ -221,6 +222,7 @@ class OpticsIR(BaseModel):
     processed: SignalSeries | None = None
     baseline: tuple[float, ...] | None = None
     peaks: list[PeakFeature] = Field(default_factory=list)
+    deconvolution: DeconvolutionMetrics | None = None
     colorimetry: ColorimetryMetrics | None = None
     bandgap: BandgapMetrics | None = None
     beam: BeamMetrics | None = None
@@ -272,6 +274,9 @@ class OpticsIR(BaseModel):
             "processed": self.processed.summary_dict() if self.processed is not None else None,
             "has_baseline": self.baseline is not None,
             "peaks": [p.model_dump(mode="json") for p in self.peaks],
+            "deconvolution": self.deconvolution.model_dump(mode="json")
+            if self.deconvolution is not None
+            else None,
             "colorimetry": self.colorimetry.model_dump(mode="json")
             if self.colorimetry is not None
             else None,

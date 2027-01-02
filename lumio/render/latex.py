@@ -97,6 +97,15 @@ def render_latex(ir: OpticsIR) -> str:
         dom_str = (
             f"{c.dominant_wavelength_nm:.2f}~nm" if c.dominant_wavelength_nm is not None else "--"
         )
+        ler_str = f"{c.ler_lm_per_w:.1f}~lm/W" if c.ler_lm_per_w is not None else "--"
+        purity_str = (
+            f"{c.excitation_purity * 100.0:.2f}\\%" if c.excitation_purity is not None else "--"
+        )
+        cri_str = (
+            f"{c.cri_ra:.1f} / {c.cri_r9:.1f}"
+            if c.cri_ra is not None and c.cri_r9 is not None
+            else "--"
+        )
         blocks.extend(
             [
                 "",
@@ -114,7 +123,9 @@ def render_latex(ir: OpticsIR) -> str:
                 f"Peak Wavelength & {c.peak_wavelength_nm:.2f}~nm \\\\",
                 f"Centroid Wavelength & {c.centroid_wavelength_nm:.2f}~nm \\\\",
                 f"Dominant Wavelength & {dom_str} \\\\",
-                f"CRI $R_a$ / $R_9$ & {f'{c.cri_ra:.1f} / {c.cri_r9:.1f}' if c.cri_ra is not None and c.cri_r9 is not None else '--'} \\\\",
+                f"CRI $R_a$ / $R_9$ & {cri_str} \\\\",
+                f"LER & {ler_str} \\\\",
+                f"Excitation Purity & {purity_str} \\\\",
                 r"\bottomrule",
                 r"\end{tabular}",
                 r"\end{table}",
@@ -182,6 +193,7 @@ def render_latex(ir: OpticsIR) -> str:
                 r"\midrule",
                 rf"Mode & \texttt{{{_tex_escape(tf.mode)}}} \\",
                 f"Fitted Thickness & {tf.thickness_nm:.2f}~nm \\\\",
+                rf"Dispersion Model & \texttt{{{_tex_escape(tf.dispersion_model)}}} \\",
                 f"Film Index $n$ & {tf.refractive_index_film:.4f} \\\\",
                 f"Substrate Index $n_s$ & {tf.refractive_index_substrate:.4f} \\\\",
                 f"RMSE / $R^2$ & {tf.rmse:.5f} / {tf.r_squared:.5f} \\\\",

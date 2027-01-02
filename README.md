@@ -71,10 +71,12 @@ Lumio is built on four non-negotiable engineering principles:
 
 | Reader ID | Instrument / Standard Format | Extensions | Priority | Status |
 | :--- | :--- | :--- | :---: | :---: |
+| `bruker_opus` | Bruker OPUS Binary FTIR/NIR/Raman | `.0`, `.1`, `.2`, `.opus` | 85 | ✅ v0.5 |
 | `renishaw_wdf` | Renishaw WiRE Binary WDF | `.wdf` | 85 | ✅ v0.3 |
 | `thermo_spa` | Thermo Fisher OMNIC Binary SPA | `.spa` | 85 | ✅ v0.3 |
 | `spc` | Galactic / Thermo / Grams Binary SPC (`0x4B` & legacy `0x4D`) | `.spc` | 80 | ✅ v0.4 |
 | `jcamp` | JCAMP-DX ASCII & ASDF Compressed (`AFFN` / `SQZ` / `DIF` / `DUP`) | `.dx`, `.jdx`, `.jcamp` | 70 | ✅ v0.4 |
+| `agilent_cary` | Agilent / Varian Cary WinUV Dual-Header CSV | `.csv` | 65 | ✅ v0.5 |
 | `ocean_optics` | Ocean Insight / OceanView / SpectraSuite (incl. EU decimal commas) | `.txt`, `.sco`, `.scope` | 60 | ✅ v0.4 |
 | `beam_image` | 2D Laser Beam Profile Images | `.png`, `.tiff`, `.tif`, `.bmp` | 55 | ✅ v0.2 |
 | `delimited` | Thorlabs / Avantes / Generic CSV, TSV & ASCII | `.csv`, `.tsv`, `.txt`, `.dat`, `.asc` | 10 | ✅ v0.1 |
@@ -83,17 +85,17 @@ Lumio is built on four non-negotiable engineering principles:
 
 ### Deterministic Processing & Rendering
 
-| Domain | Implemented Capabilities (v0.4) | Verification & Accuracy Notes |
+| Domain | Implemented Capabilities (v0.5) | Verification & Accuracy Notes |
 | :--- | :--- | :--- |
-| **Spectral Units** | `nm` ↔ `um` ↔ `cm-1` ↔ `eV` ↔ `THz` (incl. Raman shift with `--excitation-nm`); `%T` ↔ `T` ↔ `Abs`, `%R` ↔ `R` | Exact CODATA 2018/2022 SI constants (`hc/e = 1239.841984332 eV·nm`); monotonic re-sort with aligned Y & baseline |
+| **Spectral Units & ROI** | `nm` ↔ `um` ↔ `cm-1` ↔ `eV` ↔ `THz` (incl. Raman shift with `--excitation-nm`); `%T` ↔ `T` ↔ `Abs`, `%R` ↔ `R`; non-destructive ROI cropping (`--x-min`/`--x-max`) | Exact CODATA 2018/2022 SI constants (`hc/e = 1239.841984332 eV·nm`); monotonic re-sort with aligned Y & baseline |
 | **Baseline & Norm** | ALS (Eilers & Boelens), AirPLS, Iteratively Reweighted Polynomial; `max` / `minmax` / `area` / `zscore` normalization | Sparse $O(N)$ banded solver (`scipy.sparse.linalg.spsolve`); $>95\%$ RMSE recovery on synthetic baselines |
 | **Smoothing** | Savitzky-Golay, 1D Gaussian convolution | Explicit window/signal-length validation via `InsufficientSignalError` |
-| **Peak Fitting** | Peak detection + Gaussian, Lorentzian, and Voigt nonlinear least-squares | Inter-peak valley window clipping; conservative fallback (`model="none"` + warning) on non-convergence |
-| **Colorimetry & CRI** | CIE 1931 2° $(x, y)$, CIE 1976 $(u', v')$, Planckian CCT & $\Delta uv$, CIE 13.3 **CRI ($R_a$, $R_9$)**, $\lambda_p$, $\lambda_c$, $\lambda_d$ | Verified against CIE D65 ($x = 0.3127$, $y = 0.3290$, $\text{CCT} = 6504\,\text{K}$, $R_a = 100.0$, $R_9 = 100.0$) and 3000 K blackbody |
+| **Peak Fitting & Deconv** | Single-peak & **global multi-peak deconvolution** (`--deconvolve`) for Gaussian, Lorentzian, and Voigt with relative area % | Overlapping $0.8\times\text{FWHM}$ doublets recovered to $<2\%$ area fraction error; sub-peak SVG & WebUI overlay |
+| **Colorimetry & LER** | CIE 1931 2° $(x, y)$, CIE 1976 $(u', v')$, Planckian CCT & $\Delta uv$, CIE 13.3 **CRI ($R_a$, $R_9$)**, **LER (lm/W)**, **excitation purity**, $\lambda_p$, $\lambda_c$, $\lambda_d$ | Verified against CIE D65 ($R_a = 100.0$, $R_9 = 100.0$), 3000 K blackbody, and 555 nm ($\text{LER} = 683\,\text{lm/W}$) |
 | **Bandgap** | Tauc plot optical bandgap $E_g$ (`direct_allowed`, `indirect_allowed`) | Automatic rising-edge linear regression + $R^2$ & energy fit window |
 | **2D Laser Beam** | Rotated 2D elliptical Gaussian fit ($1/e^2$ diameter, FWHM, ellipticity, angle) | Sub-1% width recovery on synthetic rotated Gaussian beams; optional `pixel_size_um` calibration |
-| **Thin-Film TMM** | Exact $2\times 2$ Fresnel Transfer-Matrix Method (s/p/unpolarized, oblique) + thickness fit | Verified against bare Fresnel limit, lossless $R+T=1$, quarter-wave AR zero, and $<1\%$ thickness recovery |
-| **Batch & Rendering** | Multi-spectrum `compare()` overlay & tables; Full & AI-bounded JSON, Markdown, LaTeX `booktabs`, pure-SVG (1D, 2D heatmaps, CIE horseshoe) | Validated XML SVG with zero `matplotlib` requirement |
+| **Thin-Film TMM** | Exact $2\times 2$ Fresnel TMM with **Cauchy & Sellmeier dispersion**, material presets (`SiO2`, `TiO2`, `Si3N4`, `BK7`, `Si`) & joint Cauchy fitting | Verified against bare Fresnel limit, lossless $R+T=1$, quarter-wave AR zero, and $<1\%$ dispersive thickness recovery |
+| **Batch & Rendering** | Multi-spectrum `compare()` overlay & tables; **self-contained offline HTML lab reports**, Markdown, LaTeX `booktabs`, pure-SVG (1D, sub-peaks, 2D heatmaps, CIE horseshoe), JSON | Validated XML SVG & zero-CDN HTML reports with zero `matplotlib` requirement |
 
 ---
 
@@ -321,7 +323,7 @@ If Lumio supports your laboratory workflow or scientific publication, you can ci
   title   = {Lumio: Local-first parsing and deterministic analysis infrastructure for spectroscopic and optoelectronic data},
   author  = {Lumio Contributors},
   year    = {2026},
-  version = {0.4.1},
+  version = {0.5.0},
   url     = {https://github.com/thanatosmoe/Lumio},
   license = {Apache-2.0}
 }

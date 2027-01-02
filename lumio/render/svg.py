@@ -124,6 +124,43 @@ def _viridis_rgb(t: float) -> str:
     return "#fde725"
 
 
+def _eval_peak_component(pk: object, x_val: float) -> float:
+    """Evaluate a single fitted peak line-shape at x_val using pure stdlib math."""
+    model = getattr(pk, "model", "none")
+    center = float(getattr(pk, "center", 0.0))
+    height = float(getattr(pk, "height", 0.0))
+    sigma = getattr(pk, "sigma", None)
+    gamma = getattr(pk, "gamma", None)
+    fwhm = getattr(pk, "fwhm", None)
+    dx = x_val - center
+
+    if model == "gaussian":
+        s = float(sigma) if sigma else (float(fwhm) / 2.354820045 if fwhm else 1.0)
+        return height * math.exp(-0.5 * (dx / max(s, 1e-12)) ** 2)
+    if model == "lorentzian":
+        g = float(gamma) if gamma else (float(fwhm) / 2.0 if fwhm else 1.0)
+        return height * (g * g) / (dx * dx + g * g)
+    if model == "voigt":
+        # Thompson-Cox-Hastings pseudo-Voigt mixing approximation (pure stdlib)
+        fg = 2.354820045 * float(sigma) if sigma else (0.5 * float(fwhm) if fwhm else 1.0)
+        fl = 2.0 * float(gamma) if gamma else (0.5 * float(fwhm) if fwhm else 1.0)
+        f_tot = (
+            fg**5
+            + 2.69269 * fg**4 * fl
+            + 2.42843 * fg**3 * fl**2
+            + 4.47163 * fg**2 * fl**3
+            + 0.07842 * fg * fl**4
+            + fl**5
+        ) ** 0.2
+        ratio = fl / max(f_tot, 1e-12)
+        eta = min(max(1.36603 * ratio - 0.47719 * ratio**2 + 0.11116 * ratio**3, 0.0), 1.0)
+        half_f = max(0.5 * f_tot, 1e-12)
+        g_part = math.exp(-math.log(2.0) * (dx / half_f) ** 2)
+        l_part = 1.0 / (1.0 + (dx / half_f) ** 2)
+        return height * (eta * l_part + (1.0 - eta) * g_part)
+    return 0.0
+
+
 def _render_beam_svg(ir: OpticsIR, *, width: int, height: int, title: str | None) -> str:
     bi = ir.beam_image
     assert bi is not None
@@ -255,12 +292,12 @@ def render_svg(
 
     all_x = list(x_vals)
     all_y = list(y_vals)
+    x_min, x_max = min(all_x), max(all_x)
     if show_raw and has_processed and same_x_unit:
-        all_y.extend(ir.raw.y)
+        all_y.extend(yv for xv, yv in zip(ir.raw.x, ir.raw.y, strict=True) if x_min <= xv <= x_max)
     if show_baseline and ir.baseline is not None:
         all_y.extend(ir.baseline)
 
-    x_min, x_max = min(all_x), max(all_x)
     y_min, y_max = min(all_y), max(all_y)
     if x_max <= x_min:
         x_min, x_max = x_min - 1.0, x_max + 1.0
@@ -361,6 +398,36 @@ def render_svg(
     )
     legend_items.append((main_label, "#1d4ed8", ""))
 
+    # Overlay deconvolved sub-peak components and composite envelope when present
+    if show_peaks and ir.deconvolution is not None and ir.peaks:
+        dec = ir.deconvolution
+        d_lo, d_hi = dec.x_range
+        comp_xs = tuple(v for v in x_vals if d_lo <= v <= d_hi)
+        if len(comp_xs) >= 4:
+            sub_palette = ("#009E73", "#CC79A7", "#E69F00", "#56B4E9", "#8B5CF6", "#D55E00")
+            comp_sum = [dec.offset] * len(comp_xs)
+            for idx_c, pk in enumerate(ir.peaks[:8]):
+                col = sub_palette[idx_c % len(sub_palette)]
+                ys_sub: list[float] = []
+                for j, xv in enumerate(comp_xs):
+                    val = _eval_peak_component(pk, xv)
+                    comp_sum[j] += val
+                    ys_sub.append(dec.offset + val)
+                pts_sub = build_polyline(comp_xs, tuple(ys_sub))
+                parts.append(
+                    f'  <polyline fill="none" stroke="{col}" stroke-width="1.35" '
+                    f'stroke-dasharray="5,3" stroke-opacity="0.88" points="{pts_sub}"/>'
+                )
+            pts_env = build_polyline(comp_xs, tuple(comp_sum))
+            parts.append(
+                f'  <polyline fill="none" stroke="#dc2626" stroke-width="1.7" '
+                f'stroke-opacity="0.92" points="{pts_env}"/>'
+            )
+            legend_items.append(("Deconv Fit", "#dc2626", ""))
+            legend_items.append(
+                (f"Sub-peaks ({len(ir.peaks)})", "#009E73", 'stroke-dasharray="5,3"')
+            )
+
     if show_peaks and ir.peaks:
         for pk in ir.peaks[:12]:
             px = map_x(pk.center)
@@ -416,13 +483,19 @@ def render_svg(
             )
             parts.append(f'<text class="legend" x="{lx + 28}" y="{row_y + 4}">{escape(lbl)}</text>')
 
-    # Optional physics badge (CIE / Bandgap)
+    # Optional physics badge (Deconvolution / CIE / Bandgap)
     badge_lines: list[str] = []
+    if ir.deconvolution is not None:
+        d = ir.deconvolution
+        badge_lines.append(
+            f"Deconv ({d.component_count} {d.model}): R²={d.r_squared:.4f} | RMSE={d.rmse:.3g}"
+        )
     if ir.colorimetry is not None:
         c = ir.colorimetry
         cct = f" | CCT {c.cct_k:.0f} K" if c.cct_k is not None else ""
         cri = f" | Ra {c.cri_ra:.1f}" if c.cri_ra is not None else ""
-        badge_lines.append(f"CIE ({c.cie_x:.4f}, {c.cie_y:.4f}){cct}{cri}")
+        ler = f" | LER {c.ler_lm_per_w:.0f} lm/W" if c.ler_lm_per_w is not None else ""
+        badge_lines.append(f"CIE ({c.cie_x:.4f}, {c.cie_y:.4f}){cct}{cri}{ler}")
     if ir.bandgap is not None:
         bg = ir.bandgap
         badge_lines.append(f"Tauc Eg = {bg.eg_ev:.3f} eV (R²={bg.r_squared:.4f})")
