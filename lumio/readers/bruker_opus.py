@@ -168,8 +168,13 @@ class BrukerOpusReader:
                 m_off, m_len = blocks[mtype]
                 meta_params.update(_parse_opus_param_block(raw_bytes, m_off, m_len))
 
-        npt = int(dstat.get("NPT", data_len // 4))
-        if npt < 2 or data_off + npt * 4 > len(raw_bytes):
+        try:
+            npt = int(dstat.get("NPT", data_len // 4))
+        except (TypeError, ValueError) as exc:
+            raise MalformedFileError(
+                f"Invalid OPUS NPT parameter ({dstat.get('NPT')!r}) in {path.name}."
+            ) from exc
+        if npt < 2 or npt * 4 > data_len or data_off + npt * 4 > len(raw_bytes):
             raise MalformedFileError(
                 f"OPUS spectral data block length mismatch (NPT={npt}, bytes={data_len}) in {path.name}."
             )
@@ -179,12 +184,17 @@ class BrukerOpusReader:
                 f"OPUS file {path.name} is missing required FXV/LXV axis bounds in parameter block."
             )
 
-        fxv = float(dstat["FXV"])
-        lxv = float(dstat["LXV"])
+        try:
+            fxv = float(dstat["FXV"])
+            lxv = float(dstat["LXV"])
+            csf = float(dstat.get("CSF", 1.0))
+        except (TypeError, ValueError) as exc:
+            raise MalformedFileError(
+                f"Non-numeric OPUS FXV/LXV/CSF axis parameter in {path.name}."
+            ) from exc
         if not (math.isfinite(fxv) and math.isfinite(lxv)) or fxv == lxv:
             raise MalformedFileError(f"Invalid OPUS FXV/LXV bounds ({fxv}, {lxv}) in {path.name}.")
 
-        csf = float(dstat.get("CSF", 1.0))
         if not math.isfinite(csf) or csf == 0.0:
             csf = 1.0
 
@@ -195,8 +205,9 @@ class BrukerOpusReader:
         if not (np.all(np.isfinite(x_arr)) and np.all(np.isfinite(y_arr))):
             raise MalformedFileError(f"OPUS spectrum in {path.name} contains NaN/Inf values.")
 
-        dxu = str(dstat.get("DXU", "WN")).strip().upper()
-        x_label, x_unit = _OPUS_X_UNITS.get(dxu, ("Wavenumber", "cm-1"))
+        dxu_raw = dstat.get("DXU")
+        dxu = str(dxu_raw).strip().upper() if dxu_raw is not None else None
+        x_label, x_unit = _OPUS_X_UNITS.get(dxu, ("X Axis", None)) if dxu else ("X Axis", None)
 
         x_axis, y_axis, warnings = resolve_axes_with_warnings(
             x_label=x_label,

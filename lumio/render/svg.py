@@ -7,7 +7,7 @@ from collections.abc import Sequence
 from html import escape
 from pathlib import Path
 
-from ..errors import DependencyMissingError
+from ..errors import AnalysisNotApplicableError, DependencyMissingError
 from ..schema import OpticsIR
 
 # Okabe-Ito inspired colorblind-safe publication palette for multi-spectrum overlays
@@ -281,7 +281,12 @@ def render_svg(
         return _render_beam_svg(ir, width=width, height=height, title=title)
     sig = ir.active_signal
     has_processed = ir.processed is not None
-    same_x_unit = ir.raw is not None and ir.raw.x_axis.unit == sig.x_axis.unit
+    same_axes_units = (
+        ir.raw is not None
+        and ir.raw.x_axis.unit == sig.x_axis.unit
+        and ir.raw.y_axis.unit == sig.y_axis.unit
+        and ir.raw.y_axis.label == sig.y_axis.label
+    )
 
     margin_l, margin_r, margin_t, margin_b = 84, 34, 54, 66
     plot_w = max(width - margin_l - margin_r, 120)
@@ -293,7 +298,7 @@ def render_svg(
     all_x = list(x_vals)
     all_y = list(y_vals)
     x_min, x_max = min(all_x), max(all_x)
-    if show_raw and has_processed and same_x_unit:
+    if show_raw and has_processed and same_axes_units:
         all_y.extend(yv for xv, yv in zip(ir.raw.x, ir.raw.y, strict=True) if x_min <= xv <= x_max)
     if show_baseline and ir.baseline is not None:
         all_y.extend(ir.baseline)
@@ -375,7 +380,7 @@ def render_svg(
     parts.append('<g clip-path="url(#plot-area)">')
 
     legend_items: list[tuple[str, str, str]] = []
-    if show_raw and has_processed and same_x_unit:
+    if show_raw and has_processed and same_axes_units:
         pts_raw = build_polyline(ir.raw.x, ir.raw.y)
         parts.append(
             f'  <polyline fill="none" stroke="#94a3b8" stroke-width="1.3" stroke-opacity="0.75" '
@@ -644,7 +649,10 @@ def render_overlay_svg(
     """Render multiple 1D ``OpticsIR`` spectra overlaid in one publication-grade vector SVG."""
     valid_irs = [ir for ir in irs if ir.modality != "beam_image_2d" and ir.raw is not None]
     if not valid_irs:
-        raise ValueError("render_overlay_svg requires at least one 1D spectral OpticsIR.")
+        raise AnalysisNotApplicableError(
+            "Multi-spectrum overlay SVG requires at least one 1D spectral OpticsIR.",
+            hint="Upload or pass 1D spectral files rather than 2D beam profile images.",
+        )
 
     margin_l, margin_r, margin_t, margin_b = 84, 34, 54, 66
     plot_w = max(width - margin_l - margin_r, 120)
@@ -768,12 +776,22 @@ def save_matplotlib_figure(ir: OpticsIR, output_path: Path | str, *, dpi: int = 
             hint='Install the optional plot extra: pip install "lumio-optics[plot]"',
         ) from exc
 
+    if ir.modality == "beam_image_2d" or ir.raw is None:
+        raise AnalysisNotApplicableError(
+            "save_matplotlib_figure supports 1D spectral OpticsIR measurements.",
+            hint="Export 2D beam profile images as SVG or HTML report instead.",
+        )
     sig = ir.active_signal
     out = Path(output_path)
     out.parent.mkdir(parents=True, exist_ok=True)
 
     fig, ax = plt.subplots(figsize=(8.5, 4.8), dpi=dpi)
-    if ir.processed is not None and ir.raw.x_axis.unit == sig.x_axis.unit:
+    if (
+        ir.processed is not None
+        and ir.raw.x_axis.unit == sig.x_axis.unit
+        and ir.raw.y_axis.unit == sig.y_axis.unit
+        and ir.raw.y_axis.label == sig.y_axis.label
+    ):
         ax.plot(ir.raw.x, ir.raw.y, color="#94a3b8", lw=1.1, alpha=0.75, label="Raw")
     if ir.baseline is not None:
         ax.plot(sig.x, ir.baseline, color="#d97706", lw=1.2, ls="--", label="Baseline")

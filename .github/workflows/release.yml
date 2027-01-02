@@ -76,11 +76,11 @@ jobs:
           with zipfile.ZipFile(wheels[0]) as zf:
               names = zf.namelist()
               assert 'lumio/webui/static/index.html' in names, 'Missing WebUI static asset in wheel'
-              assert not any('AGENTS.md' in n or 'architecture.md' in n for n in names), 'Private file leaked into wheel'
+              assert not any('AGENTS.md' in n or 'architecture.md' in n or 'review.md' in n for n in names), 'Private file leaked into wheel'
 
           with tarfile.open(sdists[0], 'r:gz') as tf:
               names = tf.getnames()
-              assert not any('AGENTS.md' in n or 'architecture.md' in n for n in names), 'Private file leaked into sdist'
+              assert not any('AGENTS.md' in n or 'architecture.md' in n or 'review.md' in n for n in names), 'Private file leaked into sdist'
           print('Wheel & sdist hygiene check passed.')
           "
 

@@ -8,6 +8,7 @@ from scipy.sparse.linalg import spsolve
 
 from ..errors import InsufficientSignalError
 from ..schema import OpticsIR, ProvenanceStep, SignalSeries
+from ._utils import require_1d_signal
 
 
 def _second_diff_penalty(n: int) -> sparse.csc_matrix:
@@ -157,7 +158,7 @@ def apply_baseline_als(
     tol: float = 1e-6,
 ) -> OpticsIR:
     """Subtract an Asymmetric Least Squares (ALS) baseline and record provenance."""
-    sig = ir.active_signal
+    sig = require_1d_signal(ir, operation="Baseline subtraction")
     y_arr = np.asarray(sig.y, dtype=np.float64)
     base = compute_als_baseline(y_arr, lam=lam, p=p, max_iter=max_iter, tol=tol)
     corrected = y_arr - base
@@ -179,7 +180,7 @@ def apply_baseline_airpls(
     tol: float = 1e-3,
 ) -> OpticsIR:
     """Subtract an AirPLS baseline and record provenance."""
-    sig = ir.active_signal
+    sig = require_1d_signal(ir, operation="Baseline subtraction")
     y_arr = np.asarray(sig.y, dtype=np.float64)
     base = compute_airpls_baseline(y_arr, lam=lam, max_iter=max_iter, tol=tol)
     corrected = y_arr - base
@@ -201,7 +202,7 @@ def apply_baseline_polynomial(
     tol: float = 1e-6,
 ) -> OpticsIR:
     """Subtract a modified iterative polynomial baseline and record provenance."""
-    sig = ir.active_signal
+    sig = require_1d_signal(ir, operation="Baseline subtraction")
     x_arr = np.asarray(sig.x, dtype=np.float64)
     y_arr = np.asarray(sig.y, dtype=np.float64)
     base = compute_polynomial_baseline(x_arr, y_arr, degree=degree, max_iter=max_iter, tol=tol)

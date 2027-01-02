@@ -9,6 +9,7 @@ import numpy as np
 
 from ..errors import AnalysisNotApplicableError, InsufficientSignalError
 from ..schema import BandgapMetrics, OpticsIR, ProvenanceStep
+from ._utils import require_1d_signal
 from .units import convert_x_values
 
 TaucTransition = Literal["direct_allowed", "indirect_allowed"]
@@ -27,7 +28,7 @@ def compute_tauc_bandgap(
     $n = 1/2$ for ``indirect_allowed``. Accepts ``absorbance``, ``transmittance_pct``,
     or ``transmittance_frac`` spectra with an X-axis convertible to ``eV``.
     """
-    sig = ir.active_signal
+    sig = require_1d_signal(ir, operation="Tauc bandgap estimation")
     if sig.x_axis.unit == "unknown":
         raise AnalysisNotApplicableError(
             "Tauc bandgap estimation requires a known X-axis unit convertible to eV.",

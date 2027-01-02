@@ -10,7 +10,8 @@ import numpy as np
 from scipy.optimize import least_squares, minimize_scalar
 
 from ..errors import AnalysisNotApplicableError, InsufficientSignalError
-from ..schema import OpticsIR, ProvenanceStep, ThinFilmMetrics
+from ..schema import DiagnosticWarning, OpticsIR, ProvenanceStep, ThinFilmMetrics
+from ._utils import require_1d_signal
 from .units import convert_x_values
 
 Polarization = Literal["s", "p", "unpolarized"]
@@ -214,11 +215,7 @@ def fit_thin_film_thickness(
     Fabry-Perot fringe minima, followed by bounded refinement (and optional joint Cauchy
     ``(d, A, B)`` nonlinear least-squares when ``fit_cauchy=True``).
     """
-    if ir.modality == "beam_image_2d":
-        raise AnalysisNotApplicableError(
-            "Thin-film TMM fitting requires a 1D spectral measurement."
-        )
-    sig = ir.active_signal
+    sig = require_1d_signal(ir, operation="Thin-film TMM fitting")
     if sig.x_axis.unit == "unknown":
         raise AnalysisNotApplicableError(
             "Thin-film TMM fitting requires a known X-axis unit convertible to nm.",
@@ -288,6 +285,8 @@ def fit_thin_film_thickness(
         n_film_arr = cauchy_index(wl_nm, *cauchy_coeffs)
     elif n_film is not None:
         n_film_arr = np.full(wl_nm.shape, float(n_film), dtype=np.float64)
+    elif fit_cauchy:
+        n_film_arr = np.full(wl_nm.shape, 1.8, dtype=np.float64)
     else:
         raise ValueError("Specify n_film, material preset, or cauchy=(A, B, C) coefficients.")
 
@@ -315,6 +314,7 @@ def fit_thin_film_thickness(
     opt = minimize_scalar(_loss, bounds=(bracket_lo, bracket_hi), method="bounded")
     d_opt = float(opt.x)
 
+    fit_warnings: list[DiagnosticWarning] = []
     if fit_cauchy:
         a0 = cauchy_coeffs[0] if cauchy_coeffs else float(np.mean(n_film_arr))
         b0 = cauchy_coeffs[1] if cauchy_coeffs else 0.01
@@ -333,20 +333,45 @@ def fit_thin_film_thickness(
             )
             return (r_p if mode == "reflectance" else t_p) - y_meas
 
+        lb_c = np.array(
+            [d_lo, max(1.0, min(1.05, a0 - 0.05)), min(-0.05, b0 - 0.05)], dtype=np.float64
+        )
+        ub_c = np.array([d_hi, max(4.5, a0 + 0.5), max(0.25, b0 + 0.1)], dtype=np.float64)
+        eps_c = np.minimum(1e-9, 0.01 * (ub_c - lb_c))
+        x0_c = np.clip(np.array([d_opt, a0, b0], dtype=np.float64), lb_c + eps_c, ub_c - eps_c)
+
         res_c = least_squares(
             _cauchy_residuals,
-            x0=np.array([d_opt, a0, b0], dtype=np.float64),
-            bounds=(
-                np.array([d_lo, 1.05, -0.05], dtype=np.float64),
-                np.array([d_hi, 4.5, 0.25], dtype=np.float64),
-            ),
+            x0=x0_c,
+            bounds=(lb_c, ub_c),
             method="trf",
             max_nfev=2000,
         )
-        d_opt = float(res_c.x[0])
-        cauchy_coeffs = (float(res_c.x[1]), float(res_c.x[2]), c0)
-        disp_model = "cauchy"
-        n_film_arr = cauchy_index(wl_nm, *cauchy_coeffs)
+        if np.all(np.isfinite(res_c.x)) and float(res_c.x[0]) > 0.0:
+            d_opt = float(res_c.x[0])
+            cauchy_coeffs = (float(res_c.x[1]), float(res_c.x[2]), c0)
+            disp_model = "cauchy"
+            n_film_arr = cauchy_index(wl_nm, *cauchy_coeffs)
+            if not res_c.success:
+                fit_warnings.append(
+                    DiagnosticWarning(
+                        code="thin_film_cauchy_not_converged",
+                        message=(
+                            f"Joint Cauchy refinement did not fully converge ({res_c.message}); "
+                            "verify fitted thickness and dispersion coefficients."
+                        ),
+                    )
+                )
+        else:
+            fit_warnings.append(
+                DiagnosticWarning(
+                    code="thin_film_cauchy_failed",
+                    message=(
+                        "Joint Cauchy refinement produced non-finite parameters; "
+                        "retained bounded single-parameter thickness fit."
+                    ),
+                )
+            )
 
     r_opt, t_opt = compute_tmm_spectrum(
         wl_nm,
@@ -382,6 +407,7 @@ def fit_thin_film_thickness(
 
     updated = ir.model_copy(deep=True)
     updated.thin_film = metrics
+    updated.warnings.extend(fit_warnings)
     updated.provenance.append(
         ProvenanceStep(
             stage="thin_film",

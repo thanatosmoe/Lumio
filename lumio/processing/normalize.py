@@ -8,6 +8,7 @@ import numpy as np
 
 from ..errors import InsufficientSignalError
 from ..schema import AxisSpec, OpticsIR, ProvenanceStep, SignalSeries
+from ._utils import require_1d_signal, trapezoid_integral
 
 NormalizeMethod = Literal["none", "max", "minmax", "area", "zscore"]
 
@@ -28,7 +29,7 @@ def apply_normalize(
     if method == "none":
         return ir.model_copy(deep=True)
 
-    sig = ir.active_signal
+    sig = require_1d_signal(ir, operation="Spectral normalization")
     x_arr = np.asarray(sig.x, dtype=np.float64)
     y_arr = np.asarray(sig.y, dtype=np.float64)
 
@@ -45,7 +46,7 @@ def apply_normalize(
         y_norm = (y_arr - y_min) / span
     elif method == "area":
         order = np.argsort(x_arr, kind="mergesort")
-        area = float(np.trapezoid(np.abs(y_arr[order]), x_arr[order]))
+        area = trapezoid_integral(np.abs(y_arr[order]), x_arr[order])
         if area <= 1e-18:
             raise InsufficientSignalError(
                 "Cannot area-normalize a spectrum with zero integrated area."

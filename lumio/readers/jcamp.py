@@ -24,6 +24,8 @@ from .base import (
 
 _LDR_RE = re.compile(r"^##([^=]+)=(.*)$")
 _NUM_TOKEN_RE = re.compile(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?")
+_ASDF_PLAIN_NUM_RE = re.compile(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)")
+_ASDF_DETECT_RE = re.compile(r"[@%A-DF-Za-df-z]|(?<![0-9.])[Ee](?=[\d.])")
 
 # JCAMP-DX ASDF character tables (McDonald & Wilks 1988)
 _SQZ_DIGITS: dict[str, tuple[int, str]] = {
@@ -229,7 +231,7 @@ class JcampReader:
         total_y = 0
 
         for idx, line in enumerate(data_lines, start=1):
-            has_asdf = bool(re.search(r"[@%A-DF-Za-df-z]", line))
+            has_asdf = bool(_ASDF_DETECT_RE.search(line))
             if has_asdf:
                 x0_raw, ys_raw, used_dif = self._decode_asdf_line(line, idx)
                 x0 = x0_raw * xfactor
@@ -286,7 +288,7 @@ class JcampReader:
     def _decode_asdf_line(line: str, row_num: int) -> tuple[float, list[float], bool]:
         """Decode one JCAMP-DX ASDF (AFFN / PAC / SQZ / DIF / DUP) XYDATA line."""
         # Extract leading X value (plain number before any ASDF code or whitespace)
-        m_x = _NUM_TOKEN_RE.match(line.lstrip())
+        m_x = _ASDF_PLAIN_NUM_RE.match(line.lstrip())
         if not m_x:
             raise MalformedFileError(f"Malformed JCAMP-DX ASDF row #{row_num}: missing leading X.")
         x0 = float(m_x.group(0))
@@ -350,7 +352,7 @@ class JcampReader:
                 used_dif = True
                 continue
 
-            m_num = _NUM_TOKEN_RE.match(rest, i)
+            m_num = _ASDF_PLAIN_NUM_RE.match(rest, i)
             if m_num:
                 ys.append(float(m_num.group(0)))
                 last_diff = None

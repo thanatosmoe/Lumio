@@ -19,6 +19,7 @@ from ..schema import (
 from .base import (
     ReadOptions,
     compute_source_info,
+    decode_text,
     read_file_bytes,
     resolve_axes_with_warnings,
 )
@@ -91,16 +92,18 @@ class AgilentCaryReader:
 
     def read(self, path: Path, *, options: ReadOptions | None = None) -> OpticsIR:
         raw_bytes = read_file_bytes(path)
-        text = raw_bytes.decode("utf-8-sig", errors="replace")
+        text = decode_text(raw_bytes, options.encoding if options else "utf-8")
         rows = list(csv.reader(io.StringIO(text)))
-        non_empty = [r for r in rows if any(cell.strip() for cell in r)]
-        if len(non_empty) < 4:
+        non_empty_indexed = [
+            (idx, r) for idx, r in enumerate(rows) if any(cell.strip() for cell in r)
+        ]
+        if len(non_empty_indexed) < 4:
             raise MalformedFileError(
                 f"Agilent Cary CSV {path.name} is truncated or lacks dual header rows."
             )
 
-        sample_row = non_empty[0]
-        axis_row = non_empty[1]
+        sample_row = non_empty_indexed[0][1]
+        axis_row_idx, axis_row = non_empty_indexed[1]
         if len(axis_row) < 2:
             raise MalformedFileError(f"Invalid Cary axis header row in {path.name}.")
 
@@ -124,7 +127,7 @@ class AgilentCaryReader:
         footer_meta: dict[str, str] = {}
         in_footer = False
 
-        for row in rows[2:]:
+        for row in rows[axis_row_idx + 1 :]:
             if not any(c.strip() for c in row):
                 if xs:
                     in_footer = True

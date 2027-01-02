@@ -9,7 +9,14 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from .errors import InsufficientSignalError, UnsupportedFormatError
+from pydantic import ValidationError
+
+from .errors import (
+    AnalysisNotApplicableError,
+    InsufficientSignalError,
+    LumioError,
+    UnsupportedFormatError,
+)
 from .processing import (
     BaselineMethod,
     DeconvModel,
@@ -23,6 +30,7 @@ from .processing import (
 )
 from .readers import ReaderInfo, ReadOptions, list_readers, read_spectrum, resolve_reader
 from .render import (
+    escape_latex,
     render_cie_diagram_svg,
     render_html_report,
     render_json,
@@ -189,6 +197,11 @@ class ParseResult:
         return out
 
     def save_csv(self, path: Path | str, *, delimiter: str = ",") -> Path:
+        if self._ir.modality == "beam_image_2d" or self._ir.raw is None:
+            raise AnalysisNotApplicableError(
+                "CSV export is only supported for 1D spectral modalities.",
+                hint="Export 2D beam profiles as JSON, Markdown, HTML, or SVG.",
+            )
         out = Path(path)
         out.parent.mkdir(parents=True, exist_ok=True)
         sig = self._ir.active_signal
@@ -247,7 +260,14 @@ def inspect(
         excitation_wavelength_nm=excitation_wavelength_nm,
         pixel_size_um=pixel_size_um,
     )
-    ir = selected_reader.read(resolved_path, options=options)
+    try:
+        ir = selected_reader.read(resolved_path, options=options)
+    except (ValidationError, ValueError) as exc:
+        raise LumioError(
+            f"Invalid inspection parameter: {exc}",
+            code="invalid_parameter",
+            hint="Verify unit overrides, excitation wavelength (> 0), and pixel pitch (> 0).",
+        ) from exc
     summary = ir.to_summary_dict()
     summary["detection"] = {
         "reader": selected_reader.id,
@@ -309,66 +329,74 @@ def parse(
         excitation_wavelength_nm=excitation_wavelength_nm,
         pixel_size_um=pixel_size_um,
     )
-    ir = read_spectrum(path, reader=reader, options=options)
+    try:
+        ir = read_spectrum(path, reader=reader, options=options)
 
-    config = pipeline_config or PipelineConfig(
-        target_x_unit=target_x_unit,
-        target_y_unit=target_y_unit,
-        x_range=x_range,
-        baseline=baseline,
-        baseline_lam=baseline_lam,
-        baseline_p=baseline_p,
-        baseline_degree=baseline_degree,
-        smooth=smooth,
-        smooth_window=smooth_window,
-        smooth_polyorder=smooth_polyorder,
-        smooth_sigma=smooth_sigma,
-        normalize=normalize,
-        find_peaks=find_peaks,
-        peak_model=peak_model,
-        peak_prominence=peak_prominence,
-        peak_distance=peak_distance,
-        max_peaks=max_peaks,
-        deconvolve=deconvolve,
-        deconv_model=deconv_model,
-        deconv_centers=tuple(float(c) for c in deconv_centers) if deconv_centers else None,
-        deconv_n_peaks=deconv_n_peaks,
-        deconv_max_peaks=deconv_max_peaks,
-        colorimetry=colorimetry,
-        bandgap=bandgap,
-        bandgap_thickness_cm=bandgap_thickness_cm,
-        bandgap_window_ev=bandgap_window_ev,
-        fit_beam=fit_beam,
-        pixel_size_um=pixel_size_um,
-        thin_film_n=thin_film_n,
-        thin_film_material=thin_film_material,
-        thin_film_cauchy=thin_film_cauchy,
-        thin_film_fit_cauchy=thin_film_fit_cauchy,
-        thin_film_n_substrate=thin_film_n_substrate,
-        thin_film_bounds_nm=thin_film_bounds_nm,
-        thin_film_angle_deg=thin_film_angle_deg,
-        thin_film_polarization=thin_film_polarization,
-    )
+        config = pipeline_config or PipelineConfig(
+            target_x_unit=target_x_unit,
+            target_y_unit=target_y_unit,
+            x_range=x_range,
+            baseline=baseline,
+            baseline_lam=baseline_lam,
+            baseline_p=baseline_p,
+            baseline_degree=baseline_degree,
+            smooth=smooth,
+            smooth_window=smooth_window,
+            smooth_polyorder=smooth_polyorder,
+            smooth_sigma=smooth_sigma,
+            normalize=normalize,
+            find_peaks=find_peaks,
+            peak_model=peak_model,
+            peak_prominence=peak_prominence,
+            peak_distance=peak_distance,
+            max_peaks=max_peaks,
+            deconvolve=deconvolve,
+            deconv_model=deconv_model,
+            deconv_centers=tuple(float(c) for c in deconv_centers) if deconv_centers else None,
+            deconv_n_peaks=deconv_n_peaks,
+            deconv_max_peaks=deconv_max_peaks,
+            colorimetry=colorimetry,
+            bandgap=bandgap,
+            bandgap_thickness_cm=bandgap_thickness_cm,
+            bandgap_window_ev=bandgap_window_ev,
+            fit_beam=fit_beam,
+            pixel_size_um=pixel_size_um,
+            thin_film_n=thin_film_n,
+            thin_film_material=thin_film_material,
+            thin_film_cauchy=thin_film_cauchy,
+            thin_film_fit_cauchy=thin_film_fit_cauchy,
+            thin_film_n_substrate=thin_film_n_substrate,
+            thin_film_bounds_nm=thin_film_bounds_nm,
+            thin_film_angle_deg=thin_film_angle_deg,
+            thin_film_polarization=thin_film_polarization,
+        )
 
-    needs_pipeline = any(
-        [
-            config.target_x_unit is not None,
-            config.target_y_unit is not None,
-            config.x_range is not None,
-            config.baseline != "none",
-            config.smooth != "none",
-            config.normalize != "none",
-            config.find_peaks,
-            config.deconvolve,
-            config.colorimetry,
-            config.bandgap is not None,
-            config.fit_beam,
-            config.thin_film_n is not None,
-            config.thin_film_material is not None,
-            config.thin_film_cauchy is not None,
-        ]
-    )
-    final_ir = run_pipeline(ir, config) if needs_pipeline else ir
+        needs_pipeline = any(
+            [
+                config.target_x_unit is not None,
+                config.target_y_unit is not None,
+                config.x_range is not None,
+                config.baseline != "none",
+                config.smooth != "none",
+                config.normalize != "none",
+                config.find_peaks,
+                config.deconvolve,
+                config.colorimetry,
+                config.bandgap is not None,
+                config.fit_beam,
+                config.thin_film_n is not None,
+                config.thin_film_material is not None,
+                config.thin_film_cauchy is not None,
+                config.thin_film_fit_cauchy,
+            ]
+        )
+        final_ir = run_pipeline(ir, config) if needs_pipeline else ir
+    except (ValidationError, ValueError) as exc:
+        raise LumioError(
+            f"Invalid analysis parameter: {exc}",
+            code="invalid_parameter",
+            hint="Check parameter values, ranges, and allowed options.",
+        ) from exc
     return ParseResult(final_ir)
 
 
@@ -486,7 +514,7 @@ class BatchComparisonResult:
             r"\midrule",
         ]
         for r in rows:
-            fname = str(r["file_name"]).replace("_", r"\_")
+            fname = escape_latex(str(r["file_name"]))
             pk = f"{r['primary_peak']:.3f}" if r["primary_peak"] is not None else "--"
             fw = f"{r['primary_fwhm']:.3f}" if r["primary_fwhm"] is not None else "--"
             cct = f"{r['cct_k']:.1f}" if r["cct_k"] is not None else "--"

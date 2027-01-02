@@ -4,25 +4,26 @@ from __future__ import annotations
 
 from ..schema import OpticsIR
 
-_LATEX_ESCAPES: tuple[tuple[str, str], ...] = (
-    ("\\", r"\textbackslash{}"),
-    ("&", r"\&"),
-    ("%", r"\%"),
-    ("$", r"\$"),
-    ("#", r"\#"),
-    ("_", r"\_"),
-    ("{", r"\{"),
-    ("}", r"\}"),
-    ("~", r"\textasciitilde{}"),
-    ("^", r"\textasciicircum{}"),
-)
+_LATEX_ESCAPE_MAP: dict[str, str] = {
+    "\\": r"\textbackslash{}",
+    "&": r"\&",
+    "%": r"\%",
+    "$": r"\$",
+    "#": r"\#",
+    "_": r"\_",
+    "{": r"\{",
+    "}": r"\}",
+    "~": r"\textasciitilde{}",
+    "^": r"\textasciicircum{}",
+}
 
 
-def _tex_escape(text: str) -> str:
-    out = text
-    for old, new in _LATEX_ESCAPES:
-        out = out.replace(old, new)
-    return out
+def escape_latex(text: str) -> str:
+    """Escape special LaTeX characters in a single pass without double-escaping."""
+    return "".join(_LATEX_ESCAPE_MAP.get(ch, ch) for ch in text)
+
+
+_tex_escape = escape_latex
 
 
 def _fmt(val: float | None, precision: int = 4) -> str:
@@ -207,4 +208,4 @@ def render_latex(ir: OpticsIR) -> str:
     return "\n".join(blocks)
 
 
-__all__ = ["render_latex"]
+__all__ = ["escape_latex", "render_latex"]

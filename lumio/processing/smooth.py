@@ -8,6 +8,7 @@ from scipy.signal import savgol_filter
 
 from ..errors import InsufficientSignalError
 from ..schema import OpticsIR, ProvenanceStep, SignalSeries
+from ._utils import require_1d_signal
 
 
 def apply_smooth_savgol(
@@ -23,7 +24,7 @@ def apply_smooth_savgol(
         window_length: Odd window size >= 3.
         polyorder: Polynomial order strictly smaller than ``window_length``.
     """
-    sig = ir.active_signal
+    sig = require_1d_signal(ir, operation="Spectral smoothing")
     n = sig.point_count
     if window_length < 3 or window_length % 2 == 0:
         raise ValueError(f"window_length must be an odd integer >= 3 (got {window_length}).")
@@ -66,7 +67,7 @@ def apply_smooth_gaussian(
     sigma: float = 2.0,
 ) -> OpticsIR:
     """Apply a 1D Gaussian convolution smoothing filter (in sample-index units)."""
-    sig = ir.active_signal
+    sig = require_1d_signal(ir, operation="Spectral smoothing")
     if sigma <= 0.0:
         raise ValueError(f"sigma must be > 0 (got {sigma}).")
     if sig.point_count < 3:

@@ -121,14 +121,18 @@ class RenishawWdfReader:
         if not (np.all(np.isfinite(x_arr)) and np.all(np.isfinite(y_arr))):
             raise MalformedFileError(f"Renishaw WDF file {path.name} contains non-finite values.")
 
-        y_unit_code = 3  # Default to detector counts if YLST omitted
+        y_unit_code: int | None = None
         if b"YLST" in blocks:
             ylst_off, ylst_len = blocks[b"YLST"]
             if ylst_len >= 8:
                 _y_dtype, y_unit_code = struct.unpack_from("<II", raw_bytes, ylst_off)
 
         x_label, raw_x_unit = _WDF_X_UNITS.get(x_unit_code, ("Raman Shift", None))
-        y_label, raw_y_unit = _WDF_Y_UNITS.get(y_unit_code, ("Intensity", "counts"))
+        y_label, raw_y_unit = (
+            _WDF_Y_UNITS.get(y_unit_code, ("Intensity", None))
+            if y_unit_code is not None
+            else ("Intensity", None)
+        )
 
         x_axis, y_axis, warnings = resolve_axes_with_warnings(
             x_label=x_label,

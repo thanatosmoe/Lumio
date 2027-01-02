@@ -73,6 +73,12 @@ def tool_analyze_spectrum(
 ) -> dict[str, Any]:
     """Analyze a spectrum or 2D beam image and return a bounded OpticsIR summary (no raw array flood)."""
     try:
+        if (x_min is None) != (x_max is None):
+            raise LumioError(
+                "Both x_min and x_max must be specified together for ROI cropping.",
+                code="invalid_parameter",
+                hint="Pass both x_min and x_max values.",
+            )
         x_range = (x_min, x_max) if (x_min is not None and x_max is not None) else None
         result = api_parse(
             path,

@@ -142,6 +142,7 @@ def run_pipeline(ir: OpticsIR, config: PipelineConfig) -> OpticsIR:
         config.thin_film_n is not None
         or config.thin_film_material is not None
         or config.thin_film_cauchy is not None
+        or config.thin_film_fit_cauchy
     ):
         current = fit_thin_film_thickness(
             current,

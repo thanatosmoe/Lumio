@@ -305,18 +305,27 @@ class SpcReader:
             y_arr = np.frombuffer(raw_bytes, dtype="<f4", count=npts, offset=offset).astype(
                 np.float64
             )
-        elif ftflgs & _TSPREC:
-            if offset + npts * 2 > len(raw_bytes):
-                raise MalformedFileError(f"Legacy SPC {path.name} truncated in int16 Y payload.")
-            y_arr = np.frombuffer(raw_bytes, dtype="<i2", count=npts, offset=offset).astype(
-                np.float64
-            ) * (2.0 ** (fexp - 16))
         else:
-            if offset + npts * 4 > len(raw_bytes):
-                raise MalformedFileError(f"Legacy SPC {path.name} truncated in int32 Y payload.")
-            y_arr = np.frombuffer(raw_bytes, dtype="<i4", count=npts, offset=offset).astype(
-                np.float64
-            ) * (2.0 ** (fexp - 32))
+            if not (-128 <= fexp <= 127):
+                raise MalformedFileError(
+                    f"Invalid legacy 0x4D SPC exponent fexp={fexp} in {path.name}."
+                )
+            if ftflgs & _TSPREC:
+                if offset + npts * 2 > len(raw_bytes):
+                    raise MalformedFileError(
+                        f"Legacy SPC {path.name} truncated in int16 Y payload."
+                    )
+                y_arr = np.frombuffer(raw_bytes, dtype="<i2", count=npts, offset=offset).astype(
+                    np.float64
+                ) * (2.0 ** (fexp - 16))
+            else:
+                if offset + npts * 4 > len(raw_bytes):
+                    raise MalformedFileError(
+                        f"Legacy SPC {path.name} truncated in int32 Y payload."
+                    )
+                y_arr = np.frombuffer(raw_bytes, dtype="<i4", count=npts, offset=offset).astype(
+                    np.float64
+                ) * (2.0 ** (fexp - 32))
 
         x_arr = np.linspace(float(ffirst), float(flast), npts, dtype=np.float64)
         if not (np.all(np.isfinite(x_arr)) and np.all(np.isfinite(y_arr))):

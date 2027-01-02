@@ -12,6 +12,7 @@ from ..errors import AnalysisNotApplicableError, InsufficientSignalError
 from ..schema import ColorimetryMetrics, DiagnosticWarning, OpticsIR, ProvenanceStep
 from ._data.cie1931 import CIE1931_2DEG_5NM
 from ._data.cie_tcs import CIE_DAYLIGHT_BASIS_10NM, CIE_TCS01_09_10NM
+from ._utils import require_1d_signal, trapezoid_integral
 from .units import convert_x_values
 
 # Second radiation constant c2 = h*c/k_B in nm*K (CIE 1931 / CODATA: 1.4388e7 nm*K)
@@ -94,9 +95,9 @@ def _daylight_spd_1nm(cct_k: float) -> np.ndarray:
 def _planckian_uv_1960(temp_k: float) -> tuple[float, float]:
     wl, x_bar, y_bar, z_bar = _get_cmf_1nm()
     spd = _planckian_spd_1nm(temp_k)
-    X = float(np.trapezoid(spd * x_bar, wl))
-    Y = float(np.trapezoid(spd * y_bar, wl))
-    Z = float(np.trapezoid(spd * z_bar, wl))
+    X = trapezoid_integral(spd * x_bar, wl)
+    Y = trapezoid_integral(spd * y_bar, wl)
+    Z = trapezoid_integral(spd * z_bar, wl)
     total = X + Y + Z
     if total <= 0.0:
         return 0.0, 0.0
@@ -151,8 +152,8 @@ def _compute_cri_ra_r9(spd_1nm: np.ndarray, cct_k: float) -> tuple[float, float]
     ref_spd = _planckian_spd_1nm(cct_k) if cct_k < 5000.0 else _daylight_spd_1nm(cct_k)
 
     # Normalize both SPDs to Y = 100
-    y_k_norm = float(np.trapezoid(spd_1nm * y_bar, wl))
-    y_r_norm = float(np.trapezoid(ref_spd * y_bar, wl))
+    y_k_norm = trapezoid_integral(spd_1nm * y_bar, wl)
+    y_r_norm = trapezoid_integral(ref_spd * y_bar, wl)
     k_spd = spd_1nm * (100.0 / max(y_k_norm, 1e-18))
     r_spd = ref_spd * (100.0 / max(y_r_norm, 1e-18))
 
@@ -164,14 +165,14 @@ def _compute_cri_ra_r9(spd_1nm: np.ndarray, cct_k: float) -> tuple[float, float]
 
     # White point (u, v) for test (k) and reference (r)
     uk, vk = _xyz_to_uv(
-        float(np.trapezoid(k_spd * x_bar, wl)),
+        trapezoid_integral(k_spd * x_bar, wl),
         100.0,
-        float(np.trapezoid(k_spd * z_bar, wl)),
+        trapezoid_integral(k_spd * z_bar, wl),
     )
     ur, vr = _xyz_to_uv(
-        float(np.trapezoid(r_spd * x_bar, wl)),
+        trapezoid_integral(r_spd * x_bar, wl),
         100.0,
-        float(np.trapezoid(r_spd * z_bar, wl)),
+        trapezoid_integral(r_spd * z_bar, wl),
     )
     ck, dk = _cd_transform(uk, vk)
     cr, dr = _cd_transform(ur, vr)
@@ -180,9 +181,9 @@ def _compute_cri_ra_r9(spd_1nm: np.ndarray, cct_k: float) -> tuple[float, float]
     for i in range(9):
         rho = tcs[i]
         # Test sample under test source
-        Xk_i = float(np.trapezoid(k_spd * rho * x_bar, wl))
-        Yk_i = float(np.trapezoid(k_spd * rho * y_bar, wl))
-        Zk_i = float(np.trapezoid(k_spd * rho * z_bar, wl))
+        Xk_i = trapezoid_integral(k_spd * rho * x_bar, wl)
+        Yk_i = trapezoid_integral(k_spd * rho * y_bar, wl)
+        Zk_i = trapezoid_integral(k_spd * rho * z_bar, wl)
         uk_i, vk_i = _xyz_to_uv(Xk_i, Yk_i, Zk_i)
 
         # von Kries chromatic adaptation (CIE 13.3 eq. 6-7)
@@ -194,9 +195,9 @@ def _compute_cri_ra_r9(spd_1nm: np.ndarray, cct_k: float) -> tuple[float, float]
         vk_prime = 5.520 / denom_adapt
 
         # Test sample under reference source
-        Xr_i = float(np.trapezoid(r_spd * rho * x_bar, wl))
-        Yr_i = float(np.trapezoid(r_spd * rho * y_bar, wl))
-        Zr_i = float(np.trapezoid(r_spd * rho * z_bar, wl))
+        Xr_i = trapezoid_integral(r_spd * rho * x_bar, wl)
+        Yr_i = trapezoid_integral(r_spd * rho * y_bar, wl)
+        Zr_i = trapezoid_integral(r_spd * rho * z_bar, wl)
         ur_i, vr_i = _xyz_to_uv(Xr_i, Yr_i, Zr_i)
 
         # CIE 1964 U*V*W* uniform color space
@@ -284,7 +285,7 @@ def compute_colorimetry(ir: OpticsIR) -> OpticsIR:
     Requires an X-axis convertible to nanometers (``nm``) with overlap in the visible
     band (380-780 nm). Emits a warning if the measured spectrum does not span 400-700 nm.
     """
-    sig = ir.active_signal
+    sig = require_1d_signal(ir, operation="CIE 1931 colorimetry")
     if sig.x_axis.unit == "unknown":
         raise AnalysisNotApplicableError(
             "CIE 1931 colorimetry requires a known spectral X-axis unit convertible to nm.",
@@ -341,9 +342,9 @@ def compute_colorimetry(ir: OpticsIR) -> OpticsIR:
     cmf_wl, x_bar, y_bar, z_bar = _get_cmf_1nm()
     spd_1nm = np.interp(cmf_wl, wl, spd_pos, left=0.0, right=0.0)
 
-    X = float(np.trapezoid(spd_1nm * x_bar, cmf_wl))
-    Y = float(np.trapezoid(spd_1nm * y_bar, cmf_wl))
-    Z = float(np.trapezoid(spd_1nm * z_bar, cmf_wl))
+    X = trapezoid_integral(spd_1nm * x_bar, cmf_wl)
+    Y = trapezoid_integral(spd_1nm * y_bar, cmf_wl)
+    Z = trapezoid_integral(spd_1nm * z_bar, cmf_wl)
     total = X + Y + Z
     if total <= 1e-18:
         raise InsufficientSignalError(
@@ -377,19 +378,21 @@ def compute_colorimetry(ir: OpticsIR) -> OpticsIR:
     spd_vis = spd_pos[vis_mask]
     if wl_vis.size > 0 and float(np.max(spd_vis)) > 0.0:
         peak_wl = float(wl_vis[int(np.argmax(spd_vis))])
-        area_vis = float(np.trapezoid(spd_vis, wl_vis))
+        area_vis = trapezoid_integral(spd_vis, wl_vis)
         centroid_wl = (
-            float(np.trapezoid(wl_vis * spd_vis, wl_vis) / area_vis) if area_vis > 0.0 else peak_wl
+            float(trapezoid_integral(wl_vis * spd_vis, wl_vis) / area_vis)
+            if area_vis > 0.0
+            else peak_wl
         )
     else:
         peak_wl = float(cmf_wl[int(np.argmax(spd_1nm))])
-        area_1nm = float(np.trapezoid(spd_1nm, cmf_wl))
-        centroid_wl = float(np.trapezoid(cmf_wl * spd_1nm, cmf_wl) / area_1nm)
+        area_1nm = trapezoid_integral(spd_1nm, cmf_wl)
+        centroid_wl = float(trapezoid_integral(cmf_wl * spd_1nm, cmf_wl) / area_1nm)
 
     dominant_wl, excitation_purity = _compute_dominant_and_purity(cie_x, cie_y)
 
     # Luminous Efficacy of Radiation (LER, lm/W): Km * integral(S * V) / integral(S)
-    total_radiant = float(np.trapezoid(spd_pos, wl))
+    total_radiant = trapezoid_integral(spd_pos, wl)
     ler_lm_per_w: float | None = None
     if total_radiant > 1e-18:
         ler_lm_per_w = float(min(_PHOTOPIC_KM_LM_W * (Y / total_radiant), _PHOTOPIC_KM_LM_W))

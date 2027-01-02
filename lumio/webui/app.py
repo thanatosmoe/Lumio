@@ -142,6 +142,17 @@ def create_app(*, samples_dir: Path | None = None) -> FastAPI:
             and thin_film_material.strip() != "none"
             else None
         )
+        if (x_min is None) != (x_max is None):
+            return JSONResponse(
+                status_code=422,
+                content={
+                    "error": {
+                        "code": "invalid_parameter",
+                        "message": "Both x_min and x_max must be specified together for ROI cropping.",
+                        "hint": "Provide both x_min and x_max values.",
+                    }
+                },
+            )
         x_range = (x_min, x_max) if (x_min is not None and x_max is not None) else None
 
         common_kwargs: dict[str, Any] = {
@@ -207,14 +218,19 @@ def create_app(*, samples_dir: Path | None = None) -> FastAPI:
                 sig.x,
                 sig.y,
             )
+            same_axes_units = (
+                ir.raw.x_axis.unit == sig.x_axis.unit
+                and ir.raw.y_axis.unit == sig.y_axis.unit
+                and ir.raw.y_axis.label == sig.y_axis.label
+            )
             plot_data.update(
                 {
                     "x_label": sig.x_axis.label,
                     "x_unit": sig.x_axis.unit,
                     "y_label": sig.y_axis.label,
                     "y_unit": sig.y_axis.unit,
-                    "raw_x": raw_x if ir.raw.x_axis.unit == sig.x_axis.unit else [],
-                    "raw_y": raw_y if ir.raw.x_axis.unit == sig.x_axis.unit else [],
+                    "raw_x": raw_x if same_axes_units else [],
+                    "raw_y": raw_y if same_axes_units else [],
                     "proc_x": proc_x,
                     "proc_y": proc_y,
                     "baseline": _downsample_list(ir.baseline) if ir.baseline is not None else [],
@@ -303,6 +319,13 @@ def create_app(*, samples_dir: Path | None = None) -> FastAPI:
                     colorimetry=colorimetry,
                     bandgap=clean_bandgap,  # type: ignore[arg-type]
                 )
+                exports_payload = {
+                    "markdown": batch.to_markdown(),
+                    "csv": batch.to_csv(),
+                    "latex": batch.to_latex(),
+                    "json_summary": batch.to_json(),
+                    "svg": batch.to_svg(),
+                }
         except LumioError as exc:
             return JSONResponse(
                 status_code=422,
@@ -331,13 +354,7 @@ def create_app(*, samples_dir: Path | None = None) -> FastAPI:
                 "mode": "compare",
                 "rows": batch.rows(),
                 "series": series_out,
-                "exports": {
-                    "markdown": batch.to_markdown(),
-                    "csv": batch.to_csv(),
-                    "latex": batch.to_latex(),
-                    "json_summary": batch.to_json(),
-                    "svg": batch.to_svg(),
-                },
+                "exports": exports_payload,
             }
         )
 

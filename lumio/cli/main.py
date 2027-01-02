@@ -298,12 +298,25 @@ def cmd_parse(
 ) -> None:
     """Parse, process, and render an optical measurement to Markdown, HTML, JSON, LaTeX, or SVG."""
     try:
+        if (x_min is None) != (x_max is None):
+            raise LumioError(
+                "Both --x-min and --x-max must be specified together for ROI cropping.",
+                code="invalid_parameter",
+                hint="Pass both --x-min <low> and --x-max <high>.",
+            )
         x_range = (x_min, x_max) if (x_min is not None and x_max is not None) else None
-        parsed_centers = (
-            [float(tok.strip()) for tok in deconv_centers.split(",") if tok.strip()]
-            if deconv_centers
-            else None
-        )
+        try:
+            parsed_centers = (
+                [float(tok.strip()) for tok in deconv_centers.split(",") if tok.strip()]
+                if deconv_centers
+                else None
+            )
+        except ValueError as exc:
+            raise LumioError(
+                f"Invalid --deconv-centers value {deconv_centers!r}: {exc}",
+                code="invalid_parameter",
+                hint="Pass comma-separated numbers, e.g. --deconv-centers '1350,1580'.",
+            ) from exc
         result = api_parse(
             file_path,
             reader=fmt,

@@ -15,6 +15,7 @@ from ..schema import (
     normalize_x_unit,
     normalize_y_unit,
 )
+from ._utils import require_1d_signal
 
 # Exact SI / CODATA 2018-2022 defining physical constants
 PLANCK_H_J_S: float = 6.62607015e-34
@@ -131,7 +132,7 @@ def convert_x_axis(ir: OpticsIR, target_unit: SpectralXUnit | str) -> OpticsIR:
     Re-sorts the converted spectrum into monotonically ascending X order while keeping
     ``y`` (and ``baseline`` if present) aligned. Never mutates ``ir.raw``.
     """
-    sig = ir.active_signal
+    sig = require_1d_signal(ir, operation="X-axis unit conversion")
     dst = normalize_x_unit(str(target_unit))
     if dst == "unknown":
         raise UnitConversionError(
@@ -193,7 +194,7 @@ def convert_y_axis(ir: OpticsIR, target_unit: SpectralYUnit | str) -> OpticsIR:
     - ``transmittance_pct`` <-> ``transmittance_frac`` <-> ``absorbance``
     - ``reflectance_pct`` <-> ``reflectance_frac``
     """
-    sig = ir.active_signal
+    sig = require_1d_signal(ir, operation="Y-axis unit conversion")
     src = normalize_y_unit(sig.y_axis.unit)
     dst = normalize_y_unit(str(target_unit))
 
@@ -250,6 +251,11 @@ def convert_y_axis(ir: OpticsIR, target_unit: SpectralYUnit | str) -> OpticsIR:
         unit=dst,
         original_label=sig.y_axis.original_label,
     )
+    if not np.all(np.isfinite(new_y)):
+        raise UnitConversionError(
+            f"Y-axis conversion from {src!r} to {dst!r} produced non-finite values.",
+            hint="Inspect extreme input values before converting optical units.",
+        )
     new_processed = SignalSeries(
         x_axis=sig.x_axis,
         y_axis=new_y_axis,
@@ -276,7 +282,7 @@ def crop_x_range(ir: OpticsIR, x_min: float, x_max: float) -> OpticsIR:
     Never mutates ``ir.raw``; writes the cropped trace into ``ir.processed`` and keeps
     ``baseline`` aligned if present.
     """
-    sig = ir.active_signal
+    sig = require_1d_signal(ir, operation="ROI X-range cropping")
     lo, hi = (float(x_min), float(x_max)) if x_min <= x_max else (float(x_max), float(x_min))
     if lo == hi:
         raise InsufficientSignalError(

@@ -19,6 +19,7 @@ from ..schema import (
     PeakFeature,
     ProvenanceStep,
 )
+from ._utils import require_1d_signal
 
 PeakModel = Literal["none", "gaussian", "lorentzian", "voigt"]
 DeconvModel = Literal["gaussian", "lorentzian", "voigt"]
@@ -66,7 +67,7 @@ def detect_and_fit_peaks(
     If a local nonlinear least-squares fit fails to converge, retains the detected
     peak apex with ``model="none"`` and records a structured ``DiagnosticWarning``.
     """
-    sig = ir.active_signal
+    sig = require_1d_signal(ir, operation="Peak detection and fitting")
     n = sig.point_count
     if n < 5:
         raise InsufficientSignalError(
@@ -410,7 +411,7 @@ def deconvolve_peaks(
     shoulders (e.g., Raman D/G bands or PL exciton/defect doublets) yield accurate
     positions, FWHM, and relative area fractions. Never mutates ``ir.raw``.
     """
-    sig = ir.active_signal
+    sig = require_1d_signal(ir, operation="Multi-peak deconvolution")
     n_total = sig.point_count
     if n_total < 7:
         raise InsufficientSignalError(
@@ -544,20 +545,47 @@ def deconvolve_peaks(
     def _residuals(params: np.ndarray) -> np.ndarray:
         return _eval_composite(params) - y
 
+    p0_arr = np.asarray(p0, dtype=np.float64)
+    lb_arr = np.asarray(lb, dtype=np.float64)
+    ub_arr = np.asarray(ub, dtype=np.float64)
+    # Guarantee strictly ordered bounds and valid interior initial guess
+    ub_arr = np.maximum(ub_arr, lb_arr + 1e-6)
+    eps = np.minimum(1e-9, 0.01 * (ub_arr - lb_arr))
+    p0_arr = np.clip(p0_arr, lb_arr + eps, ub_arr - eps)
+
     res = least_squares(
         _residuals,
-        x0=np.asarray(p0, dtype=np.float64),
-        bounds=(np.asarray(lb, dtype=np.float64), np.asarray(ub, dtype=np.float64)),
+        x0=p0_arr,
+        bounds=(lb_arr, ub_arr),
         method="trf",
         max_nfev=8000,
     )
+
+    updated = ir.model_copy(deep=True)
+    if not np.all(np.isfinite(res.x)):
+        updated.warnings.append(
+            DiagnosticWarning(
+                code="deconvolution_failed",
+                message=(
+                    f"Global {model} deconvolution produced non-finite parameters; "
+                    "try narrowing x_range or supplying explicit seed centers."
+                ),
+            )
+        )
+        updated.provenance.append(
+            ProvenanceStep(
+                stage="deconvolution",
+                algorithm=f"global_{model}",
+                params={"model": model, "components": m, "converged": False},
+            )
+        )
+        return updated
 
     y_pred = _eval_composite(res.x)
     rmse = float(np.sqrt(np.mean((y - y_pred) ** 2)))
     r2 = _r_squared(y, y_pred)
     c0_fit = float(res.x[0])
 
-    updated = ir.model_copy(deep=True)
     if not res.success and r2 < 0.5:
         updated.warnings.append(
             DiagnosticWarning(
@@ -576,6 +604,17 @@ def deconvolve_peaks(
             )
         )
         return updated
+
+    if not res.success:
+        updated.warnings.append(
+            DiagnosticWarning(
+                code="deconvolution_not_converged",
+                message=(
+                    f"Global {model} deconvolution stopped before full convergence "
+                    f"(R^2={r2:.4f}; {res.message}). Verify fitted parameters carefully."
+                ),
+            )
+        )
 
     raw_components: list[dict[str, float | int | None]] = []
     for k in range(m):
