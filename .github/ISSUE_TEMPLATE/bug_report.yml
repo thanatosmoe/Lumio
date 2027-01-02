@@ -1,0 +1,45 @@
+name: Bug Report
+description: Report a parsing error, physics calculation discrepancy, or CLI/WebUI/MCP bug
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Affected Component
+      options:
+        - Instrument Reader (parsing / sniffing)
+        - Physics / Signal Processing (units, baseline, peaks, CIE/CRI, Tauc, TMM, 2D beam)
+        - Renderers (Markdown, HTML, LaTeX, SVG, JSON)
+        - CLI (`lumio`)
+        - Local Offline WebUI (`lumio webui`)
+        - MCP Server (`lumio mcp`)
+        - Packaging / Docs
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Lumio & Python Version
+      description: Output of `lumio --version` and `python --version`
+      placeholder: lumio 0.5.0 / Python 3.12 / Windows 11
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal Reproduction
+      description: Exact CLI command or minimal Python snippet (plus sanitized sample file if format-specific).
+      render: bash
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs. Actual Behavior
+      description: Include the full traceback, error code, or numerical discrepancy.
+    validations:
+      required: true

@@ -20,6 +20,7 @@
 
 <p>
   <a href="https://thanatosmoe.github.io/Lumio/"><strong>📖 在线文档</strong></a> ·
+  <a href="CHANGELOG.md">更新日志</a> ·
   <a href="#为什么选择-lumio">设计理念</a> ·
   <a href="#支持的格式与物理算法">格式与算法</a> ·
   <a href="#安装">安装</a> ·
@@ -36,9 +37,9 @@
 **Lumio** 将分散的实验室与产线光电/光谱原始文件（UV-Vis-NIR、PL/LED 发射光谱、Raman、FTIR、薄膜透射/反射光谱）统一解析为严格类型化、全程可溯源、面向 AI Agent 的中间表示（**`OpticsIR` v1.0**），随后执行可审计的确定性物理分析管线，一键导出 Markdown 实验报告、论文级 LaTeX `booktabs` 表格、纯矢量 SVG 图表以及有界 JSON 摘要。
 
 <p align="center">
-  <img src="docs/assets/webui_demo.png" alt="Lumio v0.4 离线本地 WebUI 实机截图，展示交互式 LED 光谱图、高斯寻峰、CIE 1931 色度马蹄图与 CRI Ra/R9 卡片" width="880">
+  <img src="docs/assets/webui_demo.png" alt="Lumio v0.5 离线本地 WebUI 实机截图，展示全局多峰反卷积子峰、CIE 1931 马蹄图、CRI Ra/R9、LER 与离线 HTML 导出" width="880">
   <br>
-  <sub><strong>Lumio 离线本地 WebUI</strong>（<code>lumio webui</code>）—— 支持单文件/多文件叠加对比、CIE 1931 色度马蹄图、显色指数 CRI Ra/R9 与一键多格式导出。</sub>
+  <sub><strong>Lumio v0.5 离线本地 WebUI</strong>（<code>lumio webui</code>）—— 全局多峰反卷积子峰叠图、Shift+拖选 ROI 波段、多文件对比、CIE 1931 色度马蹄图、CRI Ra/R9、LER 与一键导出独立 HTML/LaTeX/SVG 报告。</sub>
 </p>
 
 <details>
@@ -110,8 +111,8 @@ pip install lumio-optics
 # 包含离线本地 WebUI 与 2D 激光光斑图像解析
 pip install "lumio-optics[webui,imaging]"
 
-# 或使用 uv 安装
-uv pip install "lumio-optics[webui,imaging]"
+# 或使用 uvx 零安装直接启动本地离线 WebUI：
+uvx --from "lumio-optics[webui,imaging]" lumio webui
 ```
 
 从源码本地开发安装：

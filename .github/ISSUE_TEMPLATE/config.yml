@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 📖 Online Documentation
+    url: https://thanatosmoe.github.io/Lumio/
+    about: Installation, supported formats, deterministic physics formulas, WebUI & CLI reference.
+  - name: 🧩 Adding a Reader Plugin Guide
+    url: https://thanatosmoe.github.io/Lumio/reader-guide/
+    about: 3-file checklist for contributing a new vendor instrument format reader.

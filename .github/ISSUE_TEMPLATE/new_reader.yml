@@ -1,0 +1,56 @@
+name: Instrument Reader Request
+description: Request native support for a new spectroscopic or optoelectronic vendor file format
+title: "[Reader]: <Vendor / Format Name> (.ext)"
+labels: ["enhancement", "reader"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for helping expand Lumio's instrument format coverage! Please share enough detail (and a sanitized minimal sample if possible) so we can implement a reliable, deterministic reader.
+
+  - type: input
+    id: vendor
+    attributes:
+      label: Instrument Vendor & Software
+      description: e.g., Horiba LabSpec, Bruker OPUS, Andor Solis, PerkinElmer Spectrum, Thorlabs OSA
+      placeholder: Horiba LabSpec 6
+    validations:
+      required: true
+
+  - type: input
+    id: extensions
+    attributes:
+      label: File Extension(s) & Modality
+      description: e.g., `.ngs`, `.sif`, `.sp` — 1D spectrum or 2D beam image
+      placeholder: .sif (1D Raman / PL spectrum)
+    validations:
+      required: true
+
+  - type: textarea
+    id: units
+    attributes:
+      label: Expected Physical Axes & Metadata
+      description: What X/Y units and instrument metadata (excitation wavelength, integration time, averages, pixel pitch) does this format contain?
+      placeholder: |
+        - X axis: Raman shift (cm-1) or Wavelength (nm)
+        - Y axis: Intensity (counts)
+        - Metadata: Laser wavelength (532 nm), accumulation count, exposure time
+    validations:
+      required: true
+
+  - type: textarea
+    id: sample
+    attributes:
+      label: Minimal Sample File / Header Snippet
+      description: Attach a small anonymized/synthetic sample (< 50 KB) by dragging it here, or paste the first ~30 lines (for ASCII formats) or hex header (for binary formats).
+      placeholder: Drag-and-drop a minimal sample file or paste header excerpt here...
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Verification Checklist
+      options:
+        - label: I confirmed this sample contains no confidential or proprietary lab data.
+          required: true
+        - label: I checked the existing supported formats list at https://thanatosmoe.github.io/Lumio/guide/formats/
+          required: true

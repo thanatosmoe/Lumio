@@ -20,6 +20,7 @@
 
 <p>
   <a href="https://thanatosmoe.github.io/Lumio/"><strong>📖 Documentation</strong></a> ·
+  <a href="https://github.com/thanatosmoe/Lumio/blob/main/CHANGELOG.md">Changelog</a> ·
   <a href="#why-lumio">Why Lumio</a> ·
   <a href="#supported-formats--physics">Formats &amp; Physics</a> ·
   <a href="#installation">Installation</a> ·
@@ -36,9 +37,9 @@
 **Lumio** transforms fragmented laboratory and factory instrument files (UV-Vis-NIR, PL/LED emission, Raman, FTIR, thin-film transmittance/reflectance) into a single validated, provenance-tracked, AI-ready intermediate representation (**`OpticsIR` v1.0**). From `OpticsIR`, Lumio runs mathematically auditable physics pipelines and exports Markdown lab reports, publication-ready LaTeX `booktabs` tables, pure-vector SVG plots, and bounded JSON summaries.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/thanatosmoe/Lumio/main/docs/assets/webui_demo.png" alt="Lumio v0.4 offline local WebUI showing interactive LED spectrum plot, Gaussian peaks, CIE 1931 horseshoe diagram, and CRI Ra/R9 cards" width="880">
+  <img src="https://raw.githubusercontent.com/thanatosmoe/Lumio/main/docs/assets/webui_demo.png" alt="Lumio v0.5 offline local WebUI showing global multi-peak deconvolution sub-peaks, CIE 1931 horseshoe diagram, CRI Ra/R9, LER, and one-click HTML export" width="880">
   <br>
-  <sub><strong>Lumio Local Offline WebUI</strong> (<code>lumio webui</code>) — drag-and-drop 1D/2D analysis, multi-spectrum overlay, CIE 1931 chromaticity diagram, CRI Ra/R9, and one-click export.</sub>
+  <sub><strong>Lumio v0.5 Local Offline WebUI</strong> (<code>lumio webui</code>) — global multi-peak deconvolution with sub-peak overlays, Shift+Drag ROI cropping, multi-spectrum compare, CIE 1931 horseshoe, CRI Ra/R9, LER, and one-click HTML/LaTeX/SVG export.</sub>
 </p>
 
 <details>
@@ -110,8 +111,8 @@ pip install lumio-optics
 # With offline local WebUI & 2D laser beam imaging support
 pip install "lumio-optics[webui,imaging]"
 
-# Or with uv (fast, reproducible environments)
-uv pip install "lumio-optics[webui,imaging]"
+# Or launch the local offline WebUI with zero permanent install via uvx:
+uvx --from "lumio-optics[webui,imaging]" lumio webui
 ```
 
 For local development from source:
